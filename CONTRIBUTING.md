@@ -14,5 +14,5 @@ Embody is a hosted service run by TestMu AI. This repository holds its documenta
 ## Before you file
 
 - Search existing issues first.
-- Never paste access keys, tokens, `Authorization` headers, trial claim codes, or screenshots that show private data. Redact them as `<redacted>`.
+- Never paste access keys, tokens, `Authorization` headers, or screenshots that show private data. Redact them as `<redacted>`.
 - Security problems go to [SECURITY.md](SECURITY.md), not to a public issue.

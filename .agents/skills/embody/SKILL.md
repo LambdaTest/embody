@@ -28,7 +28,7 @@ Embody gives you a machine of your own for as long as the work needs it. You see
 - **Config name:** `embody` (the name you give the server in your client)
 - **Transport:** Streamable HTTP; STDIO through `mcp-remote` only as a fallback
 - **Auth:** OAuth with a TestMu AI account; `Authorization: Basic base64(username:access_key)` for CI
-- **Full instructions:** https://www.testmuai.com/embody/agents.md (every client's setup, the free trial, CI, errors)
+- **Full instructions:** https://www.testmuai.com/embody/agents.md (every client's setup, CI, errors)
 - **Not this:** `mcp.lambdatest.com` is the TestMu AI MCP server for test data. To drive a machine, use Embody.
 
 The server describes itself. What it tells you at run time wins over this file: the tool list, `lease_get`, each lease's `capabilities`, and `guide {topic}`. Read those instead of assuming.
@@ -59,7 +59,7 @@ If the `embody` tools are already available, skip to Step 2. Otherwise add the s
 
 Sign-in happens in the browser. Never ask for an access key in the chat, and never write a key or token into a config file: reference an environment variable.
 
-No TestMu AI account? Ask the user first, then follow "Free trial without an account" in the full instructions. A person claims the trial; you only start it. The trial needs a client that can send a request header, so it is not available from Claude Desktop or Claude.ai connectors: there, ask the person to sign up.
+No TestMu AI account? Ask the person to sign up at https://www.testmuai.com/register/ (a free plan is available), then sign in.
 
 ## Step 2: Pick a machine
 

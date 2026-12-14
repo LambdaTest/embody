@@ -16,4 +16,4 @@ Embody leases you a machine; you drive it with these tools and release it when d
 - Resources: agent-infra://templates, agent-infra://leases, agent-infra://leases/{lease_id} (and /screen, /ui-tree, /actions), agent-infra://guides/{topic}.
 - Topics: getting-started, choosing-a-machine, look-and-act, apps, desktop, simulator, real-phones, errors, limits, security, credits, plans. Read one with `guide {topic}`.
 
-This is the hosted server: it never reads files on your computer. Pass https URLs or inline content, or run `lt-agent` locally for local files.
+This is the hosted server: it never reads files on your computer. Pass https URLs or inline content.

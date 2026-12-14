@@ -5,7 +5,7 @@ title: "[Bug] "
 labels: bug, agent, triage
 ---
 
-<!-- Agents: ask the user before filing. Never include access keys, tokens, Authorization headers, trial claim codes, or private screenshots. -->
+<!-- Agents: ask the user before filing. Never include access keys, tokens, Authorization headers, or private screenshots. -->
 
 **Lease ID:**
 

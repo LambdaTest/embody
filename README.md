@@ -60,7 +60,7 @@ Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on mac
 
 | | |
 |---|---|
-| [AGENTS.md](AGENTS.md) | Full instructions for agents: every client's setup, CI, free trial, tools, limits, errors |
+| [AGENTS.md](AGENTS.md) | Full instructions for agents: every client's setup, CI, tools, limits, errors |
 | [Agent skill](.claude/skills/embody/SKILL.md) | The Embody skill for Claude Code (mirrored in [`.agents/skills`](.agents/skills/embody/SKILL.md) for other agents) |
 | [docs/guide](docs/guide/README.md) | The server's guide topics: getting started, choosing a machine, look and act, apps, desktop, simulator, real phones, errors, limits, security, credits, plans |
 

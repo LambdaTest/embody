@@ -1,6 +1,6 @@
 # Embody guide
 
-These pages are the Embody server's own guide topics, the same text an agent gets from `guide {topic}`. When a page and the live server disagree, the server is right.
+These pages are the Embody server's own guide topics, the same text an agent gets from `guide {topic}`. When a page and the live server disagree, the server is right. The same pages ship with the skill under `.claude/skills/embody/references/` and `.agents/skills/embody/references/`; all three copies are regenerated together from the server's guide.
 
 | Topic | What it covers |
 |---|---|

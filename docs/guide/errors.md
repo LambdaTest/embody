@@ -5,7 +5,6 @@ A failed call returns `CODE: message`, then `Next: <the call to make>`, sometime
 
 | code | what to do |
 |---|---|
-| NO_CREDENTIALS | set LT_USERNAME and LT_ACCESS_KEY, or run `lt-agent login` (stdio) |
 | UNAUTHORIZED | check the username and access key, or sign in again |
 | NOT_FOUND | lease_get {} lists your leases; a lease of another user is never visible |
 | NO_LEASE | lease_create |
@@ -32,7 +31,7 @@ A failed call returns `CODE: message`, then `Next: <the call to make>`, sometime
 | PAYMENT_REFUSED | the payment credential was refused (expired, wrong amount, not issued here): if you sent it before, call credits_balance first; otherwise call buy_credits again for a fresh price. From subscribe_plan: Next says whether a new approval or a fresh quote is needed |
 | PLANS_NOT_ALLOWED, PLAN_MOVED_TO_CARD, NO_PLAN, BILLING_DETAILS_REQUIRED, BILLING_DETAILS_SET | agent plans and billing details: see the plans topic |
 | WRONG_APP_TYPE | the build does not fit the machine (see the apps topic) |
-| LOCAL_PATH_UNAVAILABLE | hosted: pass a URL or content, or run lt-agent locally |
+| LOCAL_PATH_UNAVAILABLE | pass an https URL or inline content |
 | TIMEOUT | retry, or raise timeout_seconds (after exec or act: see below) |
 | RATE_LIMITED | slow down and retry |
 | RELEASE_UNCONFIRMED | the release got no answer and the lease may still run: lease_release {lease_id} again |

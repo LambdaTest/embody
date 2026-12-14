@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. **Never paste access keys, tokens, Authorization headers, trial claim codes, or screenshots with private data.** Redact them as `<redacted>`.
+        Thanks for reporting. **Never paste access keys, tokens, Authorization headers, or screenshots with private data.** Redact them as `<redacted>`.
   - type: textarea
     id: what
     attributes:
