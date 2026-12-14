@@ -1,0 +1,20 @@
+# Embody by TestMu AI
+
+> Hosted MCP server that gives an AI agent its own machine: a real iPhone, a real Android phone, an Android emulator, the iOS Simulator on a macOS VM, or a Linux desktop. Server: https://embody-mcp.lambdatest.com/mcp (Streamable HTTP, OAuth with a TestMu AI account).
+
+## Docs
+
+- [AGENTS.md](https://github.com/LambdaTest/embody/blob/main/AGENTS.md): full agent instructions, setup for every client, CI, tools, limits, errors
+- [Agent skill](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody/SKILL.md): the Embody skill
+- [Getting started](https://github.com/LambdaTest/embody/blob/main/docs/guide/getting-started.md): The lease → look → act → verify → release loop, prompts and resources
+- [Choosing a machine](https://github.com/LambdaTest/embody/blob/main/docs/guide/choosing-a-machine.md): Which template to lease for a job, and what each one can do
+- [Look and act](https://github.com/LambdaTest/embody/blob/main/docs/guide/look-and-act.md): Screenshots, refs, screenshot_id, REF_STALE, selectors and coordinates
+- [Apps](https://github.com/LambdaTest/embody/blob/main/docs/guide/apps.md): Installing and launching builds on each machine: https, lt://, simulator .app/.zip, real phones
+- [Desktop VMs](https://github.com/LambdaTest/embody/blob/main/docs/guide/desktop.md): macOS and Linux VMs: exec, files, typing, clicks and their limits
+- [iOS Simulator](https://github.com/LambdaTest/embody/blob/main/docs/guide/simulator.md): Booting the Simulator inside a macOS lease, versions, install, launch and driving it
+- [Real phones](https://github.com/LambdaTest/embody/blob/main/docs/guide/real-phones.md): Real Android phones and iPhones: what works, what does not, recovering state
+- [Errors](https://github.com/LambdaTest/embody/blob/main/docs/guide/errors.md): The error codes the tools return and what to do next
+- [Limits](https://github.com/LambdaTest/embody/blob/main/docs/guide/limits.md): TTL, idle timeout, extend, waits, sizes and timeouts
+- [Security](https://github.com/LambdaTest/embody/blob/main/docs/guide/security.md): Sensitive values, secrets, acceptable use, what is logged and who can see what
+- [Credits and paying](https://github.com/LambdaTest/embody/blob/main/docs/guide/credits.md): How leases use credits, how to check the balance, and how to buy more with the user's wallet
+- [Embody plans and billing details](https://github.com/LambdaTest/embody/blob/main/docs/guide/plans.md): Subscribing to an Embody plan with a recurring payment token, keeping it paid, and adding missing billing details
