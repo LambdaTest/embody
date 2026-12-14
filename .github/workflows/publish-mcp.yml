@@ -47,6 +47,9 @@ jobs:
           jq --arg v "${GITHUB_REF_NAME#v}" '.version = $v' server.json > server.tmp && mv server.tmp server.json
           jq -r '.name + " " + .version' server.json
 
+      - name: Validate server.json
+        run: ./mcp-publisher validate
+
       - name: Authenticate (DNS, testmuai.com)
         env:
           MCP_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
