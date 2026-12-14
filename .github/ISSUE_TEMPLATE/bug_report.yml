@@ -1,0 +1,63 @@
+name: Bug report
+description: Something in Embody did not work as documented
+title: "[Bug] "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Never paste access keys, tokens, Authorization headers, trial claim codes, or screenshots with private data.** Redact them as `<redacted>`.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: lease
+    attributes:
+      label: Lease ID
+      placeholder: lse-real-ios-01…
+  - type: dropdown
+    id: template
+    attributes:
+      label: Machine
+      options: [real-ios, real-android, android-emulator, ios-simulator, macos-…, ubuntu, not about a machine]
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS version and device
+      placeholder: iOS 18, iPhone 15
+  - type: input
+    id: tool
+    attributes:
+      label: Tool call
+      placeholder: "act {steps: [{action: tap, ref: @e3}]}"
+  - type: textarea
+    id: error
+    attributes:
+      label: Error
+      description: The code, message and the Next line, as the tool returned them.
+      render: text
+  - type: dropdown
+    id: client
+    attributes:
+      label: MCP client
+      options: [Claude Code, Cursor, VS Code / Copilot, Codex, Claude Desktop / Claude.ai, Other]
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: When (UTC)
+      placeholder: 2026-12-14 10:20
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1.
+        2.

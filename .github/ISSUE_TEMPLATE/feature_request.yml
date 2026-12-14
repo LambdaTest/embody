@@ -1,0 +1,21 @@
+name: Feature request
+description: A tool, machine type, OS version or behaviour you want in Embody
+title: "[Feature] "
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: The job your agent could not do, or did badly.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Real phones, Emulator / Simulator, Desktop VMs, Apps and installs, Logs and recordings, Sign-in and setup, Credits and plans, Docs and skill, Other]
