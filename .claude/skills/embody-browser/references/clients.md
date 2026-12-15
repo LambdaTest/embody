@@ -12,13 +12,14 @@ python -c "import playwright" || pip install playwright
 
 ```python
 import json, os, re
+
+os.environ.pop("DEBUG", None)  # before Playwright loads: its debug logs print the URL, access key included
+
 from urllib.parse import quote
 from playwright.sync_api import sync_playwright
 
 caps = {"user": os.environ["LT_USERNAME"], "accessKey": os.environ["LT_ACCESS_KEY"]}
 url = f"wss://embody-api.lambdatest.com/agent/browser?capabilities={quote(json.dumps(caps))}"
-
-os.environ.pop("DEBUG", None)  # Playwright debug logs print the URL, access key included
 
 with sync_playwright() as p:
     try:
@@ -46,12 +47,12 @@ The endpoint is a browser-level CDP WebSocket, so a tool with a "connect to an e
 | Tool | Where the URL goes | Status |
 |---|---|---|
 | Playwright, Node | `chromium.connectOverCDP(url)` | verified |
-| Playwright, Python | `chromium.connect_over_cdp(url)` | same protocol, not yet verified |
+| Playwright, Python | `chromium.connect_over_cdp(url)` | verified |
 | Puppeteer | `puppeteer.connect({ browserWSEndpoint: url })` | verified; redact errors |
 | Playwright MCP server | its CDP endpoint option | not yet verified |
 | Agent frameworks that accept a CDP URL | their CDP URL setting | not yet verified; single connection only, no separate domain guard |
 | Raw CDP | open the WebSocket and send JSON-RPC messages | one socket per browser |
 
-If a client fails to connect where Playwright for Node and Puppeteer succeed, tell the person and offer to draft an issue for https://github.com/LambdaTest/embody with the client name, its version and the HTTP status. Show them the text first, with the URL, keys and private page content removed, and file it only after they agree.
+If a client fails to connect where Playwright and Puppeteer succeed, tell the person and offer to draft an issue for https://github.com/LambdaTest/embody with the client name, its version and the HTTP status. Show them the text first, with the URL, keys and private page content removed, and file it only after they agree.
 
 Whatever the client: one connection is one browser, a connect timeout of about 120 s, some traffic within the session's `idleTimeout` (5 minutes by default), and close the connection when done.

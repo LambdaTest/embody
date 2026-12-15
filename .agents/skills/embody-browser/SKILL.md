@@ -8,7 +8,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "0.3"
+  version: "1.3"
   updated: "2026-12-15"
 ---
 
@@ -75,6 +75,7 @@ delete process.env.DEBUG; // Playwright debug logs print the URL, access key inc
 const { chromium } = await import("playwright-core");
 
 const caps = { user: process.env.LT_USERNAME, accessKey: process.env.LT_ACCESS_KEY };
+if (!caps.user || !caps.accessKey) throw new Error("Set LT_USERNAME and LT_ACCESS_KEY first.");
 const url = `wss://embody-api.lambdatest.com/agent/browser?capabilities=${encodeURIComponent(JSON.stringify(caps))}`;
 
 // Never print the raw connect error: the client or the server can echo the URL or the credentials in it.
