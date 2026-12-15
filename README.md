@@ -6,6 +6,13 @@ For machines, TestMu Embody provides a hosted [Model Context Protocol](https://m
 
 For web-only work, the [browser skill](.agents/skills/embody-browser/SKILL.md) connects Playwright or Puppeteer directly to cloud Chrome over CDP. It works independently of the MCP server. Browser sessions and machine leases share credits and a concurrency limit.
 
+| Get it | |
+|---|---|
+| npm | [`@testmuai/embody`](https://www.npmjs.com/package/@testmuai/embody): `npx @testmuai/embody` adds the MCP server to your AI clients and installs the skills |
+| Skills | `embody` (machines) and `embody-browser` (cloud Chrome): `npx @testmuai/embody --no-mcp`, or `npx skills add LambdaTest/embody` ([more ways](#install-the-skills)) |
+| Marketplace | [TestMu Embody on the TestMu AI marketplace](https://www.testmuai.com/marketplace/embody/) |
+| MCP Registry | `com.testmuai/embody`, hosted at `https://embody-mcp.lambdatest.com/mcp` |
+
 ## Start with one prompt
 
 Give your agent this prompt and replace the example task with your own.
@@ -23,7 +30,7 @@ The [global skill](SKILL.md) works from one URL. For repeat use, [install both s
 
 ## Connect to machines through MCP
 
-One command adds the server to Claude Code, Cursor, VS Code, Codex CLI and Gemini CLI, whichever you have, and installs the skills ([details](cli/README.md)):
+One command adds the server to Claude Code, Cursor, VS Code, Codex CLI and Gemini CLI, whichever you have, and installs the skills ([npm](https://www.npmjs.com/package/@testmuai/embody), [details](cli/README.md)):
 
 ```bash
 npx @testmuai/embody
@@ -96,7 +103,7 @@ Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on mac
 
 ### Install the skills
 
-`npx @testmuai/embody --no-mcp` installs or updates both skills for Claude Code (`~/.claude/skills`) and for Codex CLI and Gemini CLI (`~/.agents/skills`); `npx @testmuai/embody uninstall --no-mcp` removes them. `npx skills add LambdaTest/embody` also works.
+[`npx @testmuai/embody --no-mcp`](https://www.npmjs.com/package/@testmuai/embody) installs or updates both skills for Claude Code (`~/.claude/skills`) and for Codex CLI and Gemini CLI (`~/.agents/skills`); `npx @testmuai/embody uninstall --no-mcp` removes them. `npx skills add LambdaTest/embody` also works.
 
 Or, without Node, run this from your project to install both skills for agents that read `.agents/skills`. For Claude Code, change the destination to `.claude/skills` or `~/.claude/skills`. The command replaces matching files.
 
