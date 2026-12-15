@@ -79,6 +79,8 @@ Claude Code reads it from the project's `.mcp.json`, expanding `${EMBODY_BASIC}`
 ```
 Codex: in `~/.codex/config.toml`, `env_http_headers = { "Authorization" = "EMBODY_AUTH" }` under `[mcp_servers.embody]`, with `EMBODY_AUTH="Basic $EMBODY_BASIC"` in the environment.
 
+**No account: free trial.** For a person with no TestMu AI account, ask first, then start a free trial yourself: three HTTP calls to `https://auth.lambdatest.com` (a challenge, a proof of work, the trial), no sign-up and no browser. It gives a 60-minute bearer token with 100 credits for the Android emulator, Linux and macOS with the iOS Simulator, the `mcp_url` to connect to with `Authorization: Bearer <token>`, and a `claim_url` the person opens to keep the work. Steps, client setup and errors: [docs/free-trial.md](docs/free-trial.md). On 429 or 503, send the person to https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com (the free plan includes Embody credits).
+
 **Check it works:** call `lease_get` with no arguments. It lists the templates the account may lease; an empty list means the account cannot lease yet (common for a few minutes on a new account): wait a minute and call again. `Authentication required` (HTTP 401) means sign-in is not done: ask the user to authenticate (Claude Code: `/mcp` → embody → Authenticate).
 
 ## 2. Pick a machine
@@ -219,6 +221,6 @@ When an error keeps coming back and `Next` does not fix it, or the user needs so
 
 ## Account and support
 
-- Sign up (free plan available): https://www.testmuai.com/register/
+- Try it with no account: [free trial](docs/free-trial.md). Sign up (the free plan includes Embody credits): https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com
 - Pricing: `guide {topic: "credits"}` and `guide {topic: "plans"}` on the server
 - Support: https://www.testmuai.com/contact-us/, or [open an issue](https://github.com/LambdaTest/embody/issues/new/choose) (agents: `report_issue` pre-fills one)

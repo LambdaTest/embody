@@ -11,9 +11,10 @@ description: >
   up Embody, mentions TestMu AI or LambdaTest machines, or wants something run,
   built, tested, checked, reproduced or debugged on a Mac, Linux box, emulator,
   simulator or phone.
+  Works without an account through a free trial the agent can start itself.
   Triggers on: "Embody", "embody-mcp.lambdatest.com", "lease a machine",
   "real iPhone", "real Android phone", "cloud Mac", "iOS Simulator",
-  "Android emulator", "device logs".
+  "Android emulator", "device logs", "free trial", "try Embody".
 license: Apache-2.0
 metadata:
   author: TestMu AI
@@ -34,7 +35,7 @@ Embody gives you a machine of your own for as long as the work needs it. You see
 
 The server describes itself. What it tells you at run time wins over this file: the tool list, `lease_get`, each lease's `capabilities`, and `guide {topic}`. Read those instead of assuming.
 
-The `references/` folder next to this file holds the server's guide topics as of this skill's version (`references/getting-started.md`, `references/errors.md`, …). The live `guide {topic}` answer wins where they differ.
+The `references/` folder next to this file holds the server's guide topics as of this skill's version (`references/getting-started.md`, `references/errors.md`, …), and `references/free-trial.md`, the free trial for a person with no account. The live `guide {topic}` answer wins where they differ.
 
 ## What you can do with it
 
@@ -60,7 +61,14 @@ If the `embody` tools are already available, skip to Step 2. Otherwise add the s
 
 Sign-in happens in the browser. Never ask for an access key in the chat, and never write a key or token into a config file: reference an environment variable.
 
-No TestMu AI account? Give the person this link to sign up: https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com. The free plan includes Embody credits, so they can lease a machine as soon as they are signed in. When they are done, sign in (Step 1) and call `lease_get` to check what the account can lease.
+No TestMu AI account? Offer the free trial first: 60 minutes and 100 credits on the Android emulator, Linux and macOS with the iOS Simulator, with no sign-up and no browser. On the person's yes, follow `references/free-trial.md`:
+
+1. `POST https://auth.lambdatest.com/api/agentic/trial/challenge`, then solve the proof of work (`sha256("<challenge>:<nonce>")` with `difficulty` leading zero bits; milliseconds).
+2. `POST https://auth.lambdatest.com/api/agentic/trial` with `device_id` (this machine's stable ID), `challenge`, `nonce`, `client_name`. The reply has `access_token`, `mcp_url` and `claim_url`.
+3. Keep the token secret (Keychain, an environment variable, a 0600 file outside the project) and connect to `mcp_url` with `Authorization: Bearer <access_token>`, then `lease_get` and `lease_create` as usual.
+4. Give the person `claim_url` to keep the work in a real account.
+
+If the trial answers 429 (this device has had its trial) or 503 (trials are off), or for anything past the trial, give the person this link to sign up: https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com. The free plan includes Embody credits. When they are done, sign in (Step 1) and call `lease_get` to check what the account can lease. Never retry a trial with a made-up `device_id`.
 
 ## Step 2: Pick a machine
 

@@ -4,6 +4,7 @@ Changes to the Embody service, its tools and these docs that users and agents no
 
 ## 2026-12-15
 
+- Free trial with no account, documented for agents: [docs/free-trial.md](docs/free-trial.md), also in the skill as `references/free-trial.md`. The skill, AGENTS.md, README and llms.txt offer it before sign-up.
 - `report_issue`: a pre-filled GitHub issue link for a bug or a feature request in this repo. It fills in the server version, the client, the time and the machine of a lease, and removes keys, tokens and emails. It files nothing; you review and submit it.
 - Answers carry `warnings` when a lease reaches its maximum lifetime in under 2 minutes, when the credits left pay for under about 10 minutes of it, or when it is about to end idle.
 - `lease_get` lists every phone model your plan includes (it showed only the first 15 per template).

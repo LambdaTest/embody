@@ -31,6 +31,12 @@ Set me up for Embody by TestMu AI.
 4. List what my account can lease, start a session on an Android emulator, take a screenshot, and release it.
 ```
 
+## Try it free, no account
+
+Ask your agent: *"Lease a free Android emulator on Embody and take a screenshot."* With no TestMu AI account, it can start a free trial by itself after asking you: 60 minutes and 100 credits on the Android emulator, Linux and macOS with the iOS Simulator, no sign-up and no browser. It gives you a link to keep the work in a real account. How it works, for agents: [docs/free-trial.md](docs/free-trial.md).
+
+Or sign up (the free plan includes Embody credits): https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com
+
 ## Machines
 
 | Template | What it is | Good for |

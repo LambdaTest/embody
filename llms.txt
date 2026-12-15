@@ -4,6 +4,7 @@
 
 ## Docs
 
+- [Free trial, no account](https://github.com/LambdaTest/embody/blob/main/docs/free-trial.md): an agent starts a 60-minute, 100-credit trial itself (challenge, proof of work, trial token), connects to the MCP server with it and gives the person a claim link
 - [AGENTS.md](https://github.com/LambdaTest/embody/blob/main/AGENTS.md): full agent instructions, setup for every client, CI, tools, limits, errors
 - [Agent skill](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody/SKILL.md): the Embody skill
 - [Getting started](https://github.com/LambdaTest/embody/blob/main/docs/guide/getting-started.md): The lease → look → act → verify → release loop, prompts and resources
