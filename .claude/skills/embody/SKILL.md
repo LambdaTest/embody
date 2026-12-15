@@ -60,7 +60,7 @@ If the `embody` tools are already available, skip to Step 2. Otherwise add the s
 
 Sign-in happens in the browser. Never ask for an access key in the chat, and never write a key or token into a config file: reference an environment variable.
 
-No TestMu AI account? Ask the person to sign up at https://www.testmuai.com/register/ (a free plan is available), then sign in.
+No TestMu AI account? Give the person this link to sign up: https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com. The free plan includes Embody credits, so they can lease a machine as soon as they are signed in. When they are done, sign in (Step 1) and call `lease_get` to check what the account can lease.
 
 ## Step 2: Pick a machine
 
