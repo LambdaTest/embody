@@ -2,13 +2,26 @@
 
 **Give your AI agent its own machine: a real iPhone, a real Android phone, an Android emulator, the iOS Simulator on a macOS VM, or a Linux desktop. The agent sees the screen, taps, types, runs commands, installs builds and reads device logs, like a person would, then releases the machine and it is wiped for the next user.**
 
-Embody is a hosted [Model Context Protocol](https://modelcontextprotocol.io) server. It works with Claude Code, Cursor, VS Code / GitHub Copilot, Codex, Claude Desktop and any MCP client that speaks Streamable HTTP.
+For machines, Embody provides a hosted [Model Context Protocol](https://modelcontextprotocol.io) server. It works with Claude Code, Cursor, VS Code / GitHub Copilot, Codex, Claude Desktop and any MCP client that speaks Streamable HTTP.
 
-This repository holds the documentation, the agent skill and the issue tracker for Embody. The server itself is hosted by TestMu AI; there is nothing to build or run from here.
+For web-only work, the [browser skill](.agents/skills/embody-browser/SKILL.md) connects Playwright or Puppeteer directly to cloud Chrome over CDP. It works independently of the MCP server. Browser sessions and machine leases share credits and a concurrency limit.
+
+## Start with one prompt
+
+Give your agent this prompt and replace the example task with your own.
+
+```text
+Read https://raw.githubusercontent.com/LambdaTest/embody/main/SKILL.md
+Use Embody to check my web app in Chrome and on a real iPhone.
+Choose the right tool for each check, tell me what you verified, and close
+the browser and release the phone when done, even if a check fails.
+```
+
+The [global skill](SKILL.md) works from one URL. For repeat use, [install both specialized skills](#install-the-skills). Installation alone uses no credits.
 
 ---
 
-## Connect in one step
+## Connect to machines through MCP
 
 | Client | Add the server |
 |---|---|
@@ -68,18 +81,18 @@ Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on mac
 |---|---|
 | [AGENTS.md](AGENTS.md) | Full instructions for agents: every client's setup, CI, tools, limits, errors |
 | [Agent skill](.claude/skills/embody/SKILL.md) | The Embody skill for Claude Code (mirrored in [`.agents/skills`](.agents/skills/embody/SKILL.md) for other agents) |
+| [Browser skill](.claude/skills/embody-browser/SKILL.md) | A cloud Chrome over the Chrome DevTools Protocol for web-only work, used alongside the Embody skill (mirrored in [`.agents/skills`](.agents/skills/embody-browser/SKILL.md)) |
 | [docs/guide](docs/guide/README.md) | The server's guide topics: getting started, choosing a machine, look and act, apps, desktop, simulator, real phones, errors, limits, security, credits, plans |
 
-### Install the skill
+### Install the skills
 
-Claude Code (this project, or `~/.claude/skills/` for every project):
+Run this from your project to install both skills for agents that read `.agents/skills`. For Claude Code, change the destination to `.claude/skills` or `~/.claude/skills`. The command replaces matching files.
 
 ```bash
-mkdir -p .claude/skills && cd .claude/skills
-curl -fsSL https://codeload.github.com/LambdaTest/embody/tar.gz/main | tar -xz --strip-components=3 embody-main/.claude/skills/embody
+mkdir -p .agents/skills && curl -fsSL https://codeload.github.com/LambdaTest/embody/tar.gz/main | tar -xz -C .agents/skills --strip-components=3 embody-main/.agents/skills/embody embody-main/.agents/skills/embody-browser
 ```
 
-Other agents (Codex, Cursor, Gemini, Copilot): use [`.agents/skills/embody`](.agents/skills/embody) the same way, or point the agent at [AGENTS.md](AGENTS.md).
+To install only one skill, omit the other archive path at the end. Keep the archive paths unchanged when changing the destination. Follow the [machine setup](#connect-to-machines-through-mcp) or [browser setup](.agents/skills/embody-browser/SKILL.md) for the task. The installer copies instructions and helpers only.
 
 ## Report a bug or ask for a feature
 

@@ -1,12 +1,14 @@
 # Embody by TestMu AI
 
-> Hosted MCP server that gives an AI agent its own machine: a real iPhone, a real Android phone, an Android emulator, the iOS Simulator on a macOS VM, or a Linux desktop. Server: https://embody-mcp.lambdatest.com/mcp (Streamable HTTP, OAuth with a TestMu AI account).
+> Embody provides remote Chrome over CDP and a hosted MCP server that gives an AI agent its own machine: a real iPhone, a real Android phone, an Android emulator, the iOS Simulator on a macOS VM, or a Linux desktop. Server: https://embody-mcp.lambdatest.com/mcp (Streamable HTTP, OAuth with a TestMu AI account).
 
 ## Docs
 
+- [Global skill](https://raw.githubusercontent.com/LambdaTest/embody/main/SKILL.md) covers both workflows from one prompt.
 - [Free trial, no account](https://github.com/LambdaTest/embody/blob/main/docs/free-trial.md): an agent starts a 60-minute, 100-credit trial itself (challenge, proof of work, trial token), connects to the MCP server with it and gives the person a claim link
-- [AGENTS.md](https://github.com/LambdaTest/embody/blob/main/AGENTS.md): full agent instructions, setup for every client, CI, tools, limits, errors
+- [AGENTS.md](https://github.com/LambdaTest/embody/blob/main/AGENTS.md): choose a remote browser, a machine or both, then follow the setup and cleanup instructions
 - [Agent skill](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody/SKILL.md): the Embody skill
+- [Browser skill](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody-browser/SKILL.md): a cloud Chrome over CDP for web-only work, used alongside the Embody skill
 - [Getting started](https://github.com/LambdaTest/embody/blob/main/docs/guide/getting-started.md): The lease → look → act → verify → release loop, prompts and resources
 - [Choosing a machine](https://github.com/LambdaTest/embody/blob/main/docs/guide/choosing-a-machine.md): Which template to lease for a job, and what each one can do
 - [Look and act](https://github.com/LambdaTest/embody/blob/main/docs/guide/look-and-act.md): Screenshots, refs, screenshot_id, REF_STALE, selectors and coordinates

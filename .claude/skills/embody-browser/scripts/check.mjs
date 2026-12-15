@@ -1,0 +1,62 @@
+#!/usr/bin/env node
+// Optional smoke test for the Embody browser: connect, open a page, print its title, close.
+// It opens a real session, so it uses credits like any other. Run it for first setup or troubleshooting only.
+// Usage: node check.mjs [https://page-to-open]
+// Needs playwright-core (npm install playwright-core) and LT_USERNAME / LT_ACCESS_KEY in the environment.
+
+// Playwright's debug logging (DEBUG=pw:*) prints the connection URL, access key included, before any
+// error handler runs. Turn it off before the library loads.
+delete process.env.DEBUG;
+const { chromium } = await import("playwright-core").catch(() => {
+  console.error("playwright-core is not installed here. Run: npm install playwright-core");
+  process.exit(2);
+});
+
+const { LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
+if (!user || !accessKey) {
+  console.error("Set LT_USERNAME and LT_ACCESS_KEY in the environment.");
+  process.exit(2);
+}
+
+const caps = { user, accessKey };
+const url = `wss://embody-api.lambdatest.com/agent/browser?capabilities=${encodeURIComponent(JSON.stringify(caps))}`;
+
+const MEANING = {
+  400: "a capability was rejected",
+  401: "wrong username or access key",
+  402: "no credits left",
+  403: "the account's plan does not include the browser",
+  404: "the browser is not available for this account or region",
+  429: "the account is at its limit of sessions at once",
+  503: "the service is busy or unavailable",
+};
+
+// The raw error is never printed: the client or the server can echo the URL or the credentials in it.
+function explain(error) {
+  const text = String(error?.message ?? error);
+  // Only the handshake line names the status; the response body after it can hold any number.
+  const status = text.match(/WebSocket error: \S+ (\d{3})\b/)?.[1];
+  if (status) return `HTTP ${status}: ${MEANING[status] ?? "unexpected answer from the service"}`;
+  if (/timeout|timed out/i.test(text)) return "timed out waiting for a browser (queued, or a proxy dropped the wait)";
+  return "connection failed; details withheld because they can contain the access key";
+}
+
+let browser;
+try {
+  browser = await chromium.connectOverCDP(url, { timeout: 120_000 });
+} catch (error) {
+  console.error("failed:", explain(error));
+  process.exit(1);
+}
+
+try {
+  const context = browser.contexts()[0] ?? (await browser.newContext());
+  const page = context.pages()[0] ?? (await context.newPage());
+  await page.goto(process.argv[2] ?? "https://example.com");
+  console.log("ok:", await page.title());
+} catch (error) {
+  console.error("connected, but the page did not load:", error?.name ?? "error");
+  process.exitCode = 1;
+} finally {
+  await browser.close().catch(() => {});
+}
