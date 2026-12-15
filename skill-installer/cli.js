@@ -23,9 +23,33 @@ const force = args.includes("--force");
 const command = args.find((a) => a !== "--force") ?? "install";
 
 const skills = () => readdirSync(SOURCE, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
-const ours = (target) => existsSync(join(target, MARKER));
 const refuse = (target, verb) =>
   console.error(`  refused ${target}: not installed by ${PACKAGE}, rerun with --force to ${verb} it`);
+const refusedTotal = (count, done, verb) => {
+  if (count) console.error(`\n${count} skill${count === 1 ? "" : "s"} not ${done}; rerun with --force to ${verb} ${count === 1 ? "it" : "them"}`);
+};
+
+// The README's curl install leaves no marker, so our own SKILL.md frontmatter also counts.
+function ourFrontmatter(target, skill) {
+  let lines;
+  try {
+    lines = readFileSync(join(target, "SKILL.md"), "utf8").split(/\r?\n/);
+  } catch {
+    return false;
+  }
+  const end = lines.indexOf("---", 1);
+  if (lines[0] !== "---" || end < 0) return false;
+  let name = false;
+  let author = false;
+  let inMetadata = false;
+  for (const line of lines.slice(1, end)) {
+    if (!line.startsWith(" ")) inMetadata = line === "metadata:";
+    if (line === `name: ${skill}`) name = true;
+    if (inMetadata && line === "  author: TestMu AI") author = true;
+  }
+  return name && author;
+}
+const ours = (target, skill) => existsSync(join(target, MARKER)) || ourFrontmatter(target, skill);
 
 // Agents sharing a folder get one install, labelled with both names.
 function targets(agents) {
@@ -36,6 +60,7 @@ function targets(agents) {
 
 function install() {
   let failed = 0;
+  let refused = 0;
   console.log(`Installing TestMu Embody skills v${version}\n`);
   const present = AGENTS.filter((agent) => existsSync(agent.home));
   for (const agent of AGENTS) if (!present.includes(agent)) console.log(`  skipped ${agent.name}: ${agent.home} not found`);
@@ -49,12 +74,13 @@ function install() {
       const target = join(dir, skill);
       try {
         const existed = existsSync(target);
-        if (existed && !ours(target) && !force) {
-          failed++;
+        const mine = existed && ours(target, skill);
+        if (existed && !mine && !force) {
+          refused++;
           refuse(target, "replace");
           continue;
         }
-        const note = !existed ? "" : ours(target) ? " (updated)" : " (replaced your folder, --force)";
+        const note = !existed ? "" : mine ? " (updated)" : " (replaced your folder, --force)";
         rmSync(target, { recursive: true, force: true }); // no stale files after an upgrade
         mkdirSync(dir, { recursive: true });
         cpSync(join(SOURCE, skill), target, { recursive: true });
@@ -71,24 +97,28 @@ Next: connect the TestMu Embody MCP server and sign in. In Claude Code:
   claude mcp add --transport http embody https://embody-mcp.lambdatest.com/mcp
   then run /mcp, pick embody and choose Authenticate.
 Other clients: https://github.com/LambdaTest/embody#connect-to-machines-through-mcp`);
-  if (failed) process.exitCode = 1;
+  refusedTotal(refused, "installed", "replace");
+  if (failed || refused) process.exitCode = 1;
 }
 
 // Checks every folder, present agent or not, in case the agent was removed after the install.
 function uninstall() {
+  let refused = 0;
   for (const { dir } of targets(AGENTS)) {
     for (const skill of skills()) {
       const target = join(dir, skill);
       if (!existsSync(target)) continue;
-      if (!ours(target) && !force) {
+      if (!ours(target, skill) && !force) {
+        refused++;
         refuse(target, "remove");
-        process.exitCode = 1;
         continue;
       }
       rmSync(target, { recursive: true, force: true });
       console.log(`Removed ${target}`);
     }
   }
+  refusedTotal(refused, "removed", "remove");
+  if (refused) process.exitCode = 1;
 }
 
 if (!["install", "uninstall"].includes(command)) {
