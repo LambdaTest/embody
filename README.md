@@ -1,5 +1,7 @@
 # TestMu Embody
 
+![TestMu Embody: real machines for AI agents. Lease an iPhone, Android, Mac, Linux machine or browser through one MCP server. Wiped after every lease.](docs/images/embody-banner.png)
+
 **Give your AI agent its own machine or browser: a real iPhone, a real Android phone, an Android emulator, the iOS Simulator on a macOS VM, a Linux desktop, or a cloud Chrome browser. The agent sees the screen, taps, types, clicks, runs commands, installs builds and reads device logs, like a person would, then releases the machine or closes the browser, and it is wiped for the next user.**
 
 For machines, TestMu Embody provides a hosted [Model Context Protocol](https://modelcontextprotocol.io) server. It works with Claude Code, Cursor, VS Code / GitHub Copilot, Codex, Claude Desktop and any MCP client that speaks Streamable HTTP.
