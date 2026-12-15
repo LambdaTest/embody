@@ -1,14 +1,14 @@
-# TestMu AI - Embody
+# TestMu Embody
 
-> TestMu AI - Embody provides remote Chrome over CDP and a hosted MCP server that gives an AI agent its own machine: a real iPhone, a real Android phone, an Android emulator, the iOS Simulator on a macOS VM, or a Linux desktop. Server: https://embody-mcp.lambdatest.com/mcp (Streamable HTTP, OAuth with a TestMu AI account).
+> TestMu Embody provides remote Chrome over CDP and a hosted MCP server that gives an AI agent its own machine: a real iPhone, a real Android phone, an Android emulator, the iOS Simulator on a macOS VM, or a Linux desktop. Server: https://embody-mcp.lambdatest.com/mcp (Streamable HTTP, OAuth with a TestMu AI account).
 
 ## Docs
 
 - [Global skill](https://raw.githubusercontent.com/LambdaTest/embody/main/SKILL.md) covers both workflows from one prompt.
 - [Free trial, no account](https://github.com/LambdaTest/embody/blob/main/docs/free-trial.md): an agent starts a 60-minute, 100-credit trial itself (challenge, proof of work, trial token), connects to the MCP server with it and gives the person a claim link
 - [AGENTS.md](https://github.com/LambdaTest/embody/blob/main/AGENTS.md): choose a remote browser, a machine or both, then follow the setup and cleanup instructions
-- [Agent skill](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody/SKILL.md): the TestMu AI - Embody skill
-- [Browser skill](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody-browser/SKILL.md): a cloud Chrome over CDP for web-only work, used alongside the TestMu AI - Embody skill
+- [Agent skill](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody/SKILL.md): the TestMu Embody skill
+- [Browser skill](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody-browser/SKILL.md): a cloud Chrome over CDP for web-only work, used alongside the TestMu Embody skill
 - [Getting started](https://github.com/LambdaTest/embody/blob/main/docs/guide/getting-started.md): The lease → look → act → verify → release loop, prompts and resources
 - [Choosing a machine](https://github.com/LambdaTest/embody/blob/main/docs/guide/choosing-a-machine.md): Which template to lease for a job, and what each one can do
 - [Look and act](https://github.com/LambdaTest/embody/blob/main/docs/guide/look-and-act.md): Screenshots, refs, screenshot_id, REF_STALE, selectors and coordinates
@@ -20,4 +20,4 @@
 - [Limits](https://github.com/LambdaTest/embody/blob/main/docs/guide/limits.md): TTL, idle timeout, extend, waits, sizes and timeouts
 - [Security](https://github.com/LambdaTest/embody/blob/main/docs/guide/security.md): Sensitive values, secrets, acceptable use, what is logged and who can see what
 - [Credits and paying](https://github.com/LambdaTest/embody/blob/main/docs/guide/credits.md): How leases use credits, how to check the balance, and how to buy more with the user's wallet
-- [TestMu AI - Embody plans and billing details](https://github.com/LambdaTest/embody/blob/main/docs/guide/plans.md): Subscribing to an TestMu AI - Embody plan with a recurring payment token, keeping it paid, and adding missing billing details
+- [TestMu Embody plans and billing details](https://github.com/LambdaTest/embody/blob/main/docs/guide/plans.md): Subscribing to an TestMu Embody plan with a recurring payment token, keeping it paid, and adding missing billing details

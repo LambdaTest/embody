@@ -33,4 +33,4 @@ How buying works (Machine Payments Protocol):
 - Never put a card number, wallet key or payment credential in a tool argument or on a leased machine; the one
   exception is the recurring payment token `subscribe_plan` takes, which is never logged.
 
-TestMu AI - Embody plans (monthly credits and parallel sessions) and billing details: guide {topic: plans}.
+TestMu Embody plans (monthly credits and parallel sessions) and billing details: guide {topic: plans}.
