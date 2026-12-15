@@ -1,6 +1,6 @@
 # Browser capabilities
 
-`user` and `accessKey` are required. The rest are optional; the values are the current ones and the service's answer wins.
+Every key is optional; `capabilities` itself must be present and may be `{}`. Credentials do not belong here: they go in the `Authorization` header. The values are the current ones and the service's answer wins.
 
 | Key | Meaning | Values |
 |---|---|---|

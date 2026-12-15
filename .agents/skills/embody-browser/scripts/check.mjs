@@ -4,7 +4,7 @@
 // Usage: node check.mjs [https://page-to-open]
 // Needs playwright-core (npm install playwright-core) and LT_USERNAME / LT_ACCESS_KEY in the environment.
 
-// Playwright's debug logging (DEBUG=pw:*) prints the connection URL, access key included, before any
+// Playwright's debug logging (DEBUG=pw:*) prints the request headers, access key included, before any
 // error handler runs. Turn it off before the library loads.
 delete process.env.DEBUG;
 const { chromium } = await import("playwright-core").catch(() => {
@@ -18,8 +18,8 @@ if (!user || !accessKey) {
   process.exit(2);
 }
 
-const caps = { user, accessKey };
-const url = `wss://embody-api.lambdatest.com/agent/browser?capabilities=${encodeURIComponent(JSON.stringify(caps))}`;
+const url = `wss://embody-api.lambdatest.com/agent/browser?capabilities=${encodeURIComponent("{}")}`;
+const headers = { Authorization: "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64") };
 
 const MEANING = {
   400: "a capability was rejected",
@@ -31,7 +31,7 @@ const MEANING = {
   503: "the service is busy or unavailable",
 };
 
-// The raw error is never printed: the client or the server can echo the URL or the credentials in it.
+// The raw error is never printed: a server can echo the credentials in it.
 function explain(error) {
   const text = String(error?.message ?? error);
   // Only the handshake line names the status; the response body after it can hold any number.
@@ -43,7 +43,7 @@ function explain(error) {
 
 let browser;
 try {
-  browser = await chromium.connectOverCDP(url, { timeout: 120_000 });
+  browser = await chromium.connectOverCDP(url, { headers, timeout: 120_000 });
 } catch (error) {
   console.error("failed:", explain(error));
   process.exit(1);

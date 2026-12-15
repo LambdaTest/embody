@@ -25,7 +25,7 @@ Both use the account’s credits and concurrency limit. Start only the sessions 
 ## Cloud Chrome over CDP
 
 1. Use the installed `embody-browser` skill or the browser link above for the runnable example. This workflow needs no MCP setup. Read `LT_USERNAME` and `LT_ACCESS_KEY` from the environment. Disable debug and trace logging before loading the client.
-2. Encode `{user, accessKey}` as URL-encoded JSON in the `capabilities` query parameter of `wss://embody-api.lambdatest.com/agent/browser`. Construct the URL in memory. Never print it or raw connection errors. Report only the HTTP status and a fixed explanation.
+2. Connect to `wss://embody-api.lambdatest.com/agent/browser?capabilities=%7B%7D` and send `Authorization: Basic base64(username:access_key)` on the WebSocket request. `capabilities` is URL-encoded JSON of optional settings and must be present, even as `{}`. Construct the header in memory. Never print it or raw connection errors. Report only the HTTP status and a fixed explanation.
 3. Connect once with Playwright’s `chromium.connectOverCDP` or Puppeteer’s `connect`. Each socket creates a separate browser. Check the result on the page. Get approval for sign-ins and purchases, including after a disconnect.
 4. Close the browser when done. Connected idle time costs credits. The default idle timeout is five minutes. Disconnecting destroys the session.
 
