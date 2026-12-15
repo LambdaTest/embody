@@ -19,6 +19,8 @@ the browser and release the phone when done, even if a check fails.
 
 The [global skill](SKILL.md) works from one URL. For repeat use, [install both specialized skills](#install-the-skills). Installation alone uses no credits.
 
+Not sure what to ask? See the [use cases](docs/use-cases/README.md): machines and cloud Chrome, each with a prompt to try.
+
 ---
 
 ## Connect to machines through MCP
@@ -83,6 +85,7 @@ Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on mac
 | [Agent skill](.claude/skills/embody/SKILL.md) | The TestMu Embody skill for Claude Code (mirrored in [`.agents/skills`](.agents/skills/embody/SKILL.md) for other agents) |
 | [Browser skill](.claude/skills/embody-browser/SKILL.md) | A cloud Chrome over the Chrome DevTools Protocol for web-only work, used alongside the TestMu Embody skill (mirrored in [`.agents/skills`](.agents/skills/embody-browser/SKILL.md)) |
 | [docs/guide](docs/guide/README.md) | The server's guide topics: getting started, choosing a machine, look and act, apps, desktop, simulator, real phones, errors, limits, security, credits, plans |
+| [Use cases](docs/use-cases/README.md) | What agents do with machines and with cloud Chrome, with a prompt to try for each |
 
 ### Install the skills
 

@@ -4,6 +4,7 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 ## Unreleased
 
+- Use cases for machines and for cloud Chrome, each with a prompt to try: [docs/use-cases](docs/use-cases/README.md).
 - The [root skill](SKILL.md) brings cloud Chrome and machine leases together in a single prompt.
 
 - [Agent instructions](AGENTS.md) now cover choosing a browser, a machine, or both. The [installation command](README.md#install-the-skills) installs both skills together.

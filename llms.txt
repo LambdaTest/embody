@@ -7,6 +7,8 @@
 - [Global skill](https://raw.githubusercontent.com/LambdaTest/embody/main/SKILL.md) covers both workflows from one prompt.
 - [Free trial, no account](https://github.com/LambdaTest/embody/blob/main/docs/free-trial.md): an agent starts a 60-minute, 100-credit trial itself (challenge, proof of work, trial token), connects to the MCP server with it and gives the person a claim link
 - [AGENTS.md](https://github.com/LambdaTest/embody/blob/main/AGENTS.md): choose a remote browser, a machine or both, then follow the setup and cleanup instructions
+- [Machine use cases](https://github.com/LambdaTest/embody/blob/main/docs/use-cases/machines.md): what agents do with machines, the template each job needs and a prompt to try
+- [Browser use cases](https://github.com/LambdaTest/embody/blob/main/docs/use-cases/browsers.md): what agents do with cloud Chrome over CDP, the settings each job needs and a prompt to try
 - [Agent skill](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody/SKILL.md): the TestMu Embody skill
 - [Browser skill](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody-browser/SKILL.md): a cloud Chrome over CDP for web-only work, used alongside the TestMu Embody skill
 - [Getting started](https://github.com/LambdaTest/embody/blob/main/docs/guide/getting-started.md): The lease → look → act → verify → release loop, prompts and resources

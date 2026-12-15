@@ -253,11 +253,22 @@ When an error keeps coming back and `Next` does not fix it, or the user needs so
 
 ## 9. Example requests
 
+Machines:
+
 - "Build this iOS app on a Mac and show me the settings screen in the Simulator."
 - "Install this APK on a real Android phone, sign up with a test account, and tell me where it crashes, with the device logs."
 - "Explore our checkout flow on an iPhone and list anything confusing, with screenshots."
 - "Run this script on a Linux box and give me the output."
 - "Does our app's camera screen work on a real iPhone?"
+
+Browser:
+
+- "Run our Playwright smoke tests on cloud Chrome and tell me what failed."
+- "Open our pricing page as a visitor from Germany and compare it with the US page."
+- "My app runs on localhost:3000 and my tunnel `dev` is running. Check the login page in cloud Chrome."
+- "Open the pricing pages of these 5 competitors and put every plan and price in a table."
+
+More, with the machine or setting each needs: [machine use cases](docs/use-cases/machines.md), [browser use cases](docs/use-cases/browsers.md).
 
 ## Account and support
 
