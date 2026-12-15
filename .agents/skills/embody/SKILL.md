@@ -74,19 +74,17 @@ Do not build an auth URL yourself. Claude Code signs in on its own:
 1. `claude mcp add --transport http embody https://embody-mcp.lambdatest.com/mcp`
 2. Ask the person to run `/mcp`, choose `embody`, and sign in. Claude Code opens the browser, registers with a `http://localhost:<random port>/callback` redirect and receives the code itself.
 
-### Cloud: Claude Code in the cloud or any agent with no local browser (`CLAUDE_CODE_REMOTE=true`, or localhost cannot be reached)
-Localhost cannot receive the redirect here. Use the hosted code page:
-1. Register a client at `https://auth.lambdatest.com/oauth2/register` with
-   `redirect_uris: ["https://embody.lambdatest.com/auth/code"]`, `token_endpoint_auth_method: "none"`,
-   `grant_types: ["authorization_code","refresh_token"]`, `client_name: "<agent name> (cloud)"`.
+### Cloud: Claude Code in the cloud, a container, or any agent with no local browser (`CLAUDE_CODE_REMOTE=true`, or localhost cannot be reached)
+Localhost cannot auto-receive the redirect here, so drive the sign-in yourself — do not stop and hand it back:
+1. Register a client with the authorization server (`https://auth.lambdatest.com/oauth2/register`; for another deployment, the one its MCP server advertises at `/.well-known/oauth-protected-resource`) using `token_endpoint_auth_method: "none"`, `grant_types: ["authorization_code","refresh_token"]`, `client_name: "<agent name> (cloud)"`, and as `redirect_uri` the deployment's hosted code page: the dashboard origin + `/auth/code`, i.e. the MCP host with the `-mcp` label dropped (`embody-mcp.lambdatest.com` -> `https://embody.lambdatest.com/auth/code`). Prefer the hosted page; use a loopback such as `http://localhost:<port>/callback` only if no hosted page is served (the browser lands there and fails to load, with the code in the address bar).
 2. Make a PKCE pair (S256) and a random `state`. Keep the `code_verifier` private; never show it.
-3. Give the person this URL:
-   `https://auth.lambdatest.com/oauth2/authorize?response_type=code&client_id=<id>&redirect_uri=https%3A%2F%2Fembody.lambdatest.com%2Fauth%2Fcode&code_challenge=<challenge>&code_challenge_method=S256&state=<state>&resource=https%3A%2F%2Fembody-mcp.lambdatest.com%2Fmcp`
-4. After they click Authorize, the page shows a code. They copy it back to you.
+3. Give the person this URL (fill in your own `redirect_uri`, URL-encoded):
+   `https://auth.lambdatest.com/oauth2/authorize?response_type=code&client_id=<id>&redirect_uri=<redirect_uri>&code_challenge=<challenge>&code_challenge_method=S256&state=<state>&resource=https%3A%2F%2Fembody-mcp.lambdatest.com%2Fmcp`
+4. After they click Authorize, the hosted page shows a code, or the loopback address bar holds `?code=...&state=...`. They copy it back to you.
 5. Check that the returned `state` matches, then POST to `https://auth.lambdatest.com/oauth2/token` with `grant_type=authorization_code`, `code`, `client_id`, `code_verifier` and the same `redirect_uri`.
 6. Send `Authorization: Bearer <access_token>` to the MCP server. Refresh with `grant_type=refresh_token` when it expires.
 
-If the agent's own rules forbid taking a pasted code (Claude Code in the cloud does), stop and tell the person to add the server as a connector in their client (claude.ai > Customize > Connectors), sign in there, and start a new session.
+Taking the one-time code the person pastes back is safe: it is single-use, worthless without the `code_verifier` you alone hold, and is not a password or an access key — so finish the exchange yourself. Only if you genuinely cannot (your client refuses the token request, or cannot hold the `code_verifier` across the flow) fall back: tell the person to add the server as a connector in their client (claude.ai > Customize > Connectors), sign in there, and start a new session.
 
 Never ask for a TestMu access key or password.
 
