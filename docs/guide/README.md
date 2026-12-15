@@ -1,6 +1,6 @@
-# TestMu AI - Embody guide
+# TestMu Embody guide
 
-These pages are the TestMu AI - Embody server's own guide topics, the same text an agent gets from `guide {topic}`. When a page and the live server disagree, the server is right. The same pages ship with the skill under `.claude/skills/embody/references/` and `.agents/skills/embody/references/`; all three copies are regenerated together from the server's guide.
+These pages are the TestMu Embody server's own guide topics, the same text an agent gets from `guide {topic}`. When a page and the live server disagree, the server is right. The same pages ship with the skill under `.claude/skills/embody/references/` and `.agents/skills/embody/references/`; all three copies are regenerated together from the server's guide.
 
 | Topic | What it covers |
 |---|---|
@@ -15,6 +15,6 @@ These pages are the TestMu AI - Embody server's own guide topics, the same text 
 | [Limits](limits.md) | TTL, idle timeout, extend, waits, sizes and timeouts |
 | [Security](security.md) | Sensitive values, secrets, acceptable use, what is logged and who can see what |
 | [Credits and paying](credits.md) | How leases use credits, how to check the balance, and how to buy more with the user's wallet |
-| [TestMu AI - Embody plans and billing details](plans.md) | Subscribing to an TestMu AI - Embody plan with a recurring payment token, keeping it paid, and adding missing billing details |
+| [TestMu Embody plans and billing details](plans.md) | Subscribing to an TestMu Embody plan with a recurring payment token, keeping it paid, and adding missing billing details |
 
-Agents: start with [AGENTS.md](../../AGENTS.md) or the [TestMu AI - Embody skill](../../.claude/skills/embody/SKILL.md).
+Agents: start with [AGENTS.md](../../AGENTS.md) or the [TestMu Embody skill](../../.claude/skills/embody/SKILL.md).

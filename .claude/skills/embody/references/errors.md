@@ -39,7 +39,7 @@ A failed call returns `CODE: message`, then `Next: <the call to make>`, sometime
 | MACHINE_UNREACHABLE | retry; if it repeats, lease_release and lease_create (after exec or act: see below) |
 | DEVICE_UNAVAILABLE | the phone's agent never took the call (nothing ran): retry it in a few seconds |
 | DEVICE_ERROR | the phone failed the call (a tap that timed out…); after act: see below |
-| NETWORK, UNAVAILABLE, AUTH_UNAVAILABLE | "TestMu AI - Embody is unavailable right now": try again in a few minutes |
+| NETWORK, UNAVAILABLE, AUTH_UNAVAILABLE | "TestMu Embody is unavailable right now": try again in a few minutes |
 | INTERNAL | retry a call safe to repeat (look, lease_get…); with the person's agreement, report_issue if it repeats; after exec or act: see below |
 
 - lease_create never loses a lease: a transient failure returns `status: provisioning` with lease_id and
@@ -50,7 +50,7 @@ A failed call returns `CODE: message`, then `Next: <the call to make>`, sometime
 
 ## Reporting a bug or asking for a feature
 
-When TestMu AI - Embody keeps failing in a way Next does not fix, or the person needs something it cannot do, offer to report it.
+When TestMu Embody keeps failing in a way Next does not fix, or the person needs something it cannot do, offer to report it.
 With their agreement call `report_issue {kind: bug | feature, title, details, expected?, steps?, lease_id?, tool?,
 error?}` and give them the link it returns. It files nothing: they read, edit and submit it on GitHub
 (LambdaTest/embody, public) with their own account. Keys, tokens, URL queries and emails are removed, but keep screen

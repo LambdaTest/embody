@@ -9,6 +9,6 @@ labels: enhancement, agent, triage
 
 **The task the user asked for:**
 
-**What TestMu AI - Embody could not do (tool, machine, error):**
+**What TestMu Embody could not do (tool, machine, error):**
 
 **What would have made it work:**
