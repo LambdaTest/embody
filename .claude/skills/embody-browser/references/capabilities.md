@@ -5,7 +5,7 @@ Every key is optional; `capabilities` itself must be present and may be `{}`. Cr
 | Key | Meaning | Values |
 |---|---|---|
 | `browserName` | the browser | `Chrome`, the default and the only one; anything else is refused |
-| `idleTimeout` | seconds without traffic before the session is closed | 120 to 1800, default 300 |
+| `idleTimeout` | seconds without traffic before the session is closed | 120 to 600, default 300 (a network limit closes a connection with no traffic for about 11 minutes, so values above 600 do not help) |
 | `queueTimeout` | seconds to wait for a browser when all are busy | 300 to 900 accepted, default 600; the wait itself ends at 600 |
 | `resolution` | window size, `<width>x<height>` | for example `1280x720`; default 1920x1080 |
 | `tunnel` | reach the person's localhost and private hosts through their running tunnel | `true` |
