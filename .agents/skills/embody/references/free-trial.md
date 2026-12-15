@@ -1,10 +1,10 @@
 # Free trial: lease a machine with no account
 
-An agent can start an Embody trial for a person who has no TestMu AI account: no sign-up, no browser, no credentials. Three HTTP calls give a bearer token for 60 minutes and 100 credits, and a link the person can open later to keep the work in a real account.
+An agent can start an TestMu AI - Embody trial for a person who has no TestMu AI account: no sign-up, no browser, no credentials. Three HTTP calls give a bearer token for 60 minutes and 100 credits, and a link the person can open later to keep the work in a real account.
 
 A trial leases the Android emulator, a Linux desktop (`ubuntu`) and macOS with the iOS Simulator (`ios-simulator`, `macos-…`). Real phones need an account. `lease_get` with no arguments lists exactly what the trial may lease.
 
-**Before you start one, ask the person**, for example: "You don't have a TestMu AI account. Shall I start a free 60-minute Embody trial (no sign-up)? You can keep the work afterwards with a link." Start it only on a yes.
+**Before you start one, ask the person**, for example: "You don't have a TestMu AI account. Shall I start a free 60-minute TestMu AI - Embody trial (no sign-up)? You can keep the work afterwards with a link." Start it only on a yes.
 
 ## Start a trial
 
@@ -71,7 +71,7 @@ Use the `mcp_url` and `claim_url` the reply gives; do not hard-code them.
 
 ## Use the trial
 
-Connect to `mcp_url` with the header `Authorization: Bearer <access_token>`, then use Embody as usual: `lease_get` lists what the trial may lease, `lease_create` leases, `guide {topic}` explains the rest. See [Connect with the trial token](#connect-with-the-trial-token) for each client.
+Connect to `mcp_url` with the header `Authorization: Bearer <access_token>`, then use TestMu AI - Embody as usual: `lease_get` lists what the trial may lease, `lease_create` leases, `guide {topic}` explains the rest. See [Connect with the trial token](#connect-with-the-trial-token) for each client.
 
 ```text
 lease_get {}                                         → templates the trial may lease
@@ -114,7 +114,7 @@ Every error is JSON: `{"type": "error", "title": "...", "message": "..."}`.
 | 404 | `/status`: no trial matches this claim code | Check the `claim_code` |
 | 503 | Trials are turned off right now | Ask the person to sign up (below) |
 
-When there is no trial to be had, the person signs up here; the free plan includes Embody credits: https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com
+When there is no trial to be had, the person signs up here; the free plan includes TestMu AI - Embody credits: https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com
 
 ## Limits
 

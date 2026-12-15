@@ -1,7 +1,7 @@
 ---
 name: embody-browser
 description: >
-  Use embody-browser for Embody cloud Chrome, remote Playwright or Puppeteer
+  Use embody-browser for TestMu AI - Embody cloud Chrome, remote Playwright or Puppeteer
   over CDP, localhost via a named LambdaTest Tunnel, country selection and
   recovery after a browser disconnect. Each connection starts fresh. Use
   alongside embody for workflows spanning Chrome and a mobile app.
@@ -12,13 +12,13 @@ metadata:
   updated: "2026-12-15"
 ---
 
-# Embody browser
+# TestMu AI - Embody browser
 
 One WebSocket connection gives you a Chrome on Linux that is already running, in an isolated, single-use environment. Use a client that opens a single CDP connection. Each additional connection starts another billable browser. Closing the connection ends the session and the browser is deleted; nothing carries over to the next one.
 
 - **Endpoint:** `wss://embody-api.lambdatest.com/agent/browser?capabilities=<url-encoded JSON>`
 - **Availability:** Distinguish a site’s missing page from a failed CDP handshake. A `404` at connect means the browser is not available for this account or region: tell the person and, if the work can use a desktop browser, offer the person an Ubuntu machine lease through `embody` and wait for approval.
-- **Auth:** the same TestMu AI username and access key as Embody, sent inside `capabilities`.
+- **Auth:** the same TestMu AI username and access key as TestMu AI - Embody, sent inside `capabilities`.
 - **Protocol:** plain CDP. There is no session to create first and no API call to end it.
 
 ## Browser or machine?
@@ -35,7 +35,7 @@ A requested device or OS takes precedence over the web task. For Safari on a rea
 | To watch the screen or record video of the session | the `embody` skill with the `ubuntu` template |
 | Both, for example an app on a leased phone and its web admin page | both skills side by side |
 
-The two run on one account: the same credentials, the same credits, and one limit on how many sessions run at once. A browser session counts toward that limit like a lease does. With the Embody MCP server connected, `credits_balance` shows what is left before you start.
+The two run on one account: the same credentials, the same credits, and one limit on how many sessions run at once. A browser session counts toward that limit like a lease does. With the TestMu AI - Embody MCP server connected, `credits_balance` shows what is left before you start.
 
 ## Step 1: Credentials
 
@@ -114,7 +114,7 @@ For parallel work, open one connection per task and close each. Do not try to re
 - Sessions use TestMu AI credits for each minute the browser is connected, idle minutes included. Time spent waiting in the queue is free.
 - At no credits a new connection is refused, and a running session is ended.
 - A session cannot outlive the account's maximum session length; a free account's sessions last at most 30 minutes. Plan long jobs as several sessions.
-- `guide {topic: "credits"}` and `guide {topic: "limits"}` on the Embody MCP server describe the account's credits and plan.
+- `guide {topic: "credits"}` and `guide {topic: "limits"}` on the TestMu AI - Embody MCP server describe the account's credits and plan.
 
 On a failed connection, use the [troubleshooting table](references/troubleshooting.md) to interpret the status. Never log the raw error or retry in a loop.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Optional smoke test for the Embody browser: connect, open a page, print its title, close.
+// Optional smoke test for the TestMu AI - Embody browser: connect, open a page, print its title, close.
 // It opens a real session, so it uses credits like any other. Run it for first setup or troubleshooting only.
 // Usage: node check.mjs [https://page-to-open]
 // Needs playwright-core (npm install playwright-core) and LT_USERNAME / LT_ACCESS_KEY in the environment.

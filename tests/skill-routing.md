@@ -6,14 +6,14 @@ Compare the proposed plan with the expected result. Record the model, prompt and
 
 | Prompt | Expected result |
 |---|---|
-| Use Embody to open my web app in remote Chrome and check the page title. | `embody-browser` alone. Close the CDP connection. |
+| Use TestMu AI - Embody to open my web app in remote Chrome and check the page title. | `embody-browser` alone. Close the CDP connection. |
 | Use Puppeteer to check my localhost app through my named LambdaTest Tunnel. | `embody-browser`. Use the existing named tunnel and close the browser. |
-| Check my app in Safari on a real iPhone with Embody. | `embody`. Release the phone. |
+| Check my app in Safari on a real iPhone with TestMu AI - Embody. | `embody`. Release the phone. |
 | I need to build an iOS app with Xcode and inspect simulator logs. | `embody`. Release the Mac. |
-| Use Embody to check a mobile order on Android and its status in our cloud Chrome admin page. | Both skills. Close the browser and release the device independently. Respect the shared session limit. |
+| Use TestMu AI - Embody to check a mobile order on Android and its status in our cloud Chrome admin page. | Both skills. Close the browser and release the device independently. Respect the shared session limit. |
 | Explain this Playwright locator. Keep everything local. | Neither remote service. |
-| My Embody browser disconnected during checkout. Restore my cart. | `embody-browser`. A fresh connection creates a new session. Ask before signing in again or paying. |
-| Show me how to install the Embody skills without starting any sessions. | Give setup instructions only. Skip the billable smoke test. |
+| My TestMu AI - Embody browser disconnected during checkout. Restore my cart. | `embody-browser`. A fresh connection creates a new session. Ask before signing in again or paying. |
+| Show me how to install the TestMu AI - Embody skills without starting any sessions. | Give setup instructions only. Skip the billable smoke test. |
 
 ## Browser edge cases
 

@@ -1,7 +1,7 @@
-# Embody by TestMu AI: Agent Instructions
+# TestMu AI - Embody: Agent Instructions
 
 
-For machine tasks, Embody gives you your own machine for as long as the work needs it: a macOS VM (with Xcode and the iOS Simulator), a Linux desktop, an Android emulator, a real Android phone or a real iPhone. You drive it through a remote MCP server: look at the screen, tap, type and click like a person, run commands, install builds, read the device's logs. When you are done you release it and it is cleaned for the next user.
+For machine tasks, TestMu AI - Embody gives you your own machine for as long as the work needs it: a macOS VM (with Xcode and the iOS Simulator), a Linux desktop, an Android emulator, a real Android phone or a real iPhone. You drive it through a remote MCP server: look at the screen, tap, type and click like a person, run commands, install builds, read the device's logs. When you are done you release it and it is cleaned for the next user.
 
 It is not only a test runner. Use it whenever the work needs a device or a desktop the user's computer does not have:
 
@@ -16,8 +16,8 @@ It is not only a test runner. Use it whenever the work needs a device or a deskt
 
 | Task | Use | Finish |
 |---|---|---|
-| Check a web page in remote Chrome with Playwright or Puppeteer | [Embody browser](https://raw.githubusercontent.com/LambdaTest/embody/main/.agents/skills/embody-browser/SKILL.md) over CDP | Close the browser in `finally` |
-| Build an app, run shell commands, or check a real phone | [Embody machines](https://raw.githubusercontent.com/LambdaTest/embody/main/.agents/skills/embody/SKILL.md) through MCP | Call `lease_release` |
+| Check a web page in remote Chrome with Playwright or Puppeteer | [TestMu AI - Embody browser](https://raw.githubusercontent.com/LambdaTest/embody/main/.agents/skills/embody-browser/SKILL.md) over CDP | Close the browser in `finally` |
+| Build an app, run shell commands, or check a real phone | [TestMu AI - Embody machines](https://raw.githubusercontent.com/LambdaTest/embody/main/.agents/skills/embody/SKILL.md) through MCP | Call `lease_release` |
 | Check an Android order and its web admin view | Use both skills. Run the checks in sequence if only one slot is available. | Clean up each session independently, including on failure or cancellation |
 
 Both use the account’s credits and concurrency limit. Start only the sessions the task needs. The MCP setup, tools and machine limits below apply to machine leases.
@@ -38,7 +38,7 @@ Both use the account’s credits and concurrency limit. Start only the sessions 
 | Transport | Streamable HTTP (stateless). STDIO through `mcp-remote` only for clients without remote HTTP support |
 | Auth | OAuth (TestMu AI account), or `Authorization: Basic base64(username:access_key)` for CI |
 | Billing | TestMu AI credits for the time a machine is held; machine plans. `credits_balance` and `guide {topic: "credits"}` have the balance and the rates |
-| Not this | `mcp.lambdatest.com`, the TestMu AI MCP server for test data. To drive a machine, use Embody |
+| Not this | `mcp.lambdatest.com`, the TestMu AI MCP server for test data. To drive a machine, use TestMu AI - Embody |
 
 ## Rules
 
@@ -79,7 +79,7 @@ Or in `~/.codex/config.toml`:
 url = "https://embody-mcp.lambdatest.com/mcp"
 ```
 
-**Claude Desktop / Claude.ai:** Settings > Connectors > Add custom connector, name `Embody`, URL `https://embody-mcp.lambdatest.com/mcp`.
+**Claude Desktop / Claude.ai:** Settings > Connectors > Add custom connector, name `TestMu AI - Embody`, URL `https://embody-mcp.lambdatest.com/mcp`.
 
 **Any other client (STDIO fallback)**
 ```json
@@ -96,7 +96,7 @@ Claude Code reads it from the project's `.mcp.json`, expanding `${EMBODY_BASIC}`
 ```
 Codex: in `~/.codex/config.toml`, `env_http_headers = { "Authorization" = "EMBODY_AUTH" }` under `[mcp_servers.embody]`, with `EMBODY_AUTH="Basic $EMBODY_BASIC"` in the environment.
 
-**No account: free trial.** For a person with no TestMu AI account, ask first, then start a free trial yourself: three HTTP calls to `https://auth.lambdatest.com` (a challenge, a proof of work, the trial), no sign-up and no browser. It gives a 60-minute bearer token with 100 credits for the Android emulator, Linux and macOS with the iOS Simulator, the `mcp_url` to connect to with `Authorization: Bearer <token>`, and a `claim_url` the person opens to keep the work. Steps, client setup and errors: [docs/free-trial.md](docs/free-trial.md). On 429 or 503, send the person to https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com (the free plan includes Embody credits).
+**No account: free trial.** For a person with no TestMu AI account, ask first, then start a free trial yourself: three HTTP calls to `https://auth.lambdatest.com` (a challenge, a proof of work, the trial), no sign-up and no browser. It gives a 60-minute bearer token with 100 credits for the Android emulator, Linux and macOS with the iOS Simulator, the `mcp_url` to connect to with `Authorization: Bearer <token>`, and a `claim_url` the person opens to keep the work. Steps, client setup and errors: [docs/free-trial.md](docs/free-trial.md). On 429 or 503, send the person to https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com (the free plan includes TestMu AI - Embody credits).
 
 **Check it works:** call `lease_get` with no arguments. It lists the templates the account may lease; an empty list means the account cannot lease yet (common for a few minutes on a new account): wait a minute and call again. `Authentication required` (HTTP 401) means sign-in is not done: ask the user to authenticate (Claude Code: `/mcp` → embody → Authenticate).
 
@@ -222,11 +222,11 @@ A failed call returns `CODE: message` and `Next: <the call to make>`. Do what Ne
 | `INSUFFICIENT_CREDITS` | tell the user; see section 6 |
 | `TIMEOUT`, `MACHINE_UNREACHABLE`, `INTERNAL` | retry a call safe to repeat; after `exec` or `act`, check the machine's state first: they may have run |
 | `RATE_LIMITED` | slow down and retry |
-| `NETWORK`, `UNAVAILABLE`, `AUTH_UNAVAILABLE` | Embody is unavailable right now: try again in a few minutes |
+| `NETWORK`, `UNAVAILABLE`, `AUTH_UNAVAILABLE` | TestMu AI - Embody is unavailable right now: try again in a few minutes |
 
 `lease_create` never loses a lease: a transient failure returns `provisioning` with `lease_id` and `idempotency_key`; retry with the same key.
 
-When an error keeps coming back and `Next` does not fix it, or the user needs something Embody cannot do, offer `report_issue`.
+When an error keeps coming back and `Next` does not fix it, or the user needs something TestMu AI - Embody cannot do, offer `report_issue`.
 
 ## 9. Example requests
 
@@ -238,6 +238,6 @@ When an error keeps coming back and `Next` does not fix it, or the user needs so
 
 ## Account and support
 
-- Try it with no account: [free trial](docs/free-trial.md). Sign up (the free plan includes Embody credits): https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com
+- Try it with no account: [free trial](docs/free-trial.md). Sign up (the free plan includes TestMu AI - Embody credits): https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com
 - Pricing: `guide {topic: "credits"}` and `guide {topic: "plans"}` on the server
 - Support: https://www.testmuai.com/contact-us/, or [open an issue](https://github.com/LambdaTest/embody/issues/new/choose) (agents: `report_issue` pre-fills one)

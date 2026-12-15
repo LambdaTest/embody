@@ -1,7 +1,7 @@
 ---
 name: embody-guide
 description: >
-  Choose and use Embody by TestMu AI for cloud Chrome, desktops, simulators,
+  Choose and use TestMu AI - Embody for cloud Chrome, desktops, simulators,
   emulators and real phones. Use for first-time setup, choosing a resource,
   or coordinating a web workflow with a native app or device.
 license: Apache-2.0
@@ -9,7 +9,7 @@ metadata:
   author: TestMu AI
 ---
 
-# Embody by TestMu AI
+# TestMu AI - Embody
 
 Choose the smallest setup that can complete the task. This guide works on its own.
 
