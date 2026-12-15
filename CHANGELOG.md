@@ -4,7 +4,7 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 ## Unreleased
 
-- npx installer for both skills, `@testmuai/embody-skill` ([`skill-installer/`](skill-installer/README.md)), and a manual publish workflow. The root `SKILL.md` is marked `internal`, so `npx skills add LambdaTest/embody` lists the `embody` and `embody-browser` skills.
+- `npx @testmuai/embody` ([`cli/`](cli/README.md)): adds the MCP server to Claude Code, Cursor, VS Code, Codex CLI and Gemini CLI and installs both skills; `npx @testmuai/embody mcp` is a local stdio bridge that signs in with `LT_USERNAME` / `LT_ACCESS_KEY` or starts the free trial. A manual publish workflow. The root `SKILL.md` is marked `internal`, so `npx skills add LambdaTest/embody` lists the `embody` and `embody-browser` skills.
 
 - The [root skill](SKILL.md) brings cloud Chrome and machine leases together in a single prompt.
 

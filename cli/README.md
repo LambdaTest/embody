@@ -1,0 +1,43 @@
+# @testmuai/embody
+
+Sets up TestMu Embody in your AI clients with one command.
+
+```bash
+npx @testmuai/embody               # set up, or update
+npx @testmuai/embody uninstall     # remove what setup added
+npx -y @testmuai/embody mcp        # a local stdio MCP server (see below)
+```
+
+## setup
+
+1. Adds the hosted MCP server `https://embody-mcp.lambdatest.com/mcp`, named `embody`, to every client it finds:
+
+   | Client | Found by | Where it goes |
+   |---|---|---|
+   | Claude Code | the `claude` command | `claude mcp add --scope user --transport http embody <url>` |
+   | Cursor | `~/.cursor` | `~/.cursor/mcp.json`, `mcpServers.embody.url` |
+   | VS Code | the `code` command | `code --add-mcp` (user `mcp.json`, `servers.embody`) |
+   | Codex CLI | `~/.codex` | `~/.codex/config.toml`, `[mcp_servers.embody]` |
+   | Gemini CLI | `~/.gemini` | `~/.gemini/settings.json`, `mcpServers.embody.httpUrl` |
+
+   Each client signs you in itself the first time it uses the server (Codex: run `codex mcp login embody`). Claude Desktop takes remote servers only as connectors, so setup prints the steps for it.
+2. Installs the `embody` and `embody-browser` skills for Claude Code (`~/.claude/skills`) and for Codex CLI and Gemini CLI (`~/.agents/skills`, which both read).
+
+It changes only the `embody` entry and the two skill folders. JSON files are merged, not replaced, and the first change keeps a copy as `<file>.embody-backup`. A file that is not plain JSON (with comments, for example) is left unchanged. Running setup again changes nothing.
+
+It will not replace an `embody` entry that points to another URL, or a same-named skill folder it did not install (a folder counts as its own with a `.embody-skill` file, or with the skill's `name` and `author: TestMu AI` in its `SKILL.md` frontmatter, as the README's curl install leaves it). Add `--force` to replace or remove them.
+
+Options: `--client=claude,cursor,vscode,codex,gemini` (only these), `--no-skills`, `--no-mcp`, `--dry-run`, `--force`.
+
+## mcp
+
+`npx -y @testmuai/embody mcp` is a stdio MCP server that forwards every message to the hosted server. Use it for a client that only starts local servers, or to use TestMu Embody with no account:
+
+- With `LT_USERNAME` and `LT_ACCESS_KEY` set, it signs in with them.
+- Without them, it starts the [free trial](https://github.com/LambdaTest/embody/blob/main/docs/free-trial.md) (60 minutes, 100 credits) and prints the link that keeps your work in an account. The token is kept in `~/.config/embody/trial-token` (mode 0600) and is never printed. `EMBODY_TRIAL=0` turns this off.
+
+```json
+{ "mcpServers": { "embody": { "command": "npx", "args": ["-y", "@testmuai/embody", "mcp"] } } }
+```
+
+Requires Node.js 18 or higher. License: Apache-2.0.

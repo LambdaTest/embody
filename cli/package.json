@@ -1,0 +1,47 @@
+{
+  "name": "@testmuai/embody",
+  "version": "0.1.0",
+  "description": "Set up TestMu Embody in your AI clients with one command: adds the MCP server to Claude Code, Cursor, VS Code, Codex CLI and Gemini CLI, installs the skills, and runs a local stdio bridge with a free trial.",
+  "type": "module",
+  "bin": {
+    "embody": "bin/embody.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "skills"
+  ],
+  "scripts": {
+    "bundle": "node bundle.js",
+    "prepack": "node bundle.js",
+    "test": "node bundle.js && node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "embody",
+    "testmu-ai",
+    "lambdatest",
+    "agent-skill",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "mcp",
+    "real-device",
+    "ios",
+    "android",
+    "playwright",
+    "mcp-server",
+    "cursor",
+    "vscode"
+  ],
+  "homepage": "https://github.com/LambdaTest/embody",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LambdaTest/embody.git",
+    "directory": "cli"
+  },
+  "license": "Apache-2.0",
+  "mcpName": "com.testmuai/embody"
+}
