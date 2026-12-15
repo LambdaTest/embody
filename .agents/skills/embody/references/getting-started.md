@@ -1,6 +1,6 @@
 # Getting started
 
-Embody leases you a machine; you drive it with these tools and release it when done.
+TestMu AI - Embody leases you a machine; you drive it with these tools and release it when done.
 
 1. `lease_get {}`: your templates (what you may lease) and your active leases.
 2. `lease_create {template}`: waits up to 45 s with progress. `status: provisioning` means poll

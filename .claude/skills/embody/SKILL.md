@@ -5,7 +5,7 @@ description: >
   (including Safari web checks), Android phones, emulators, iOS Simulator,
   Xcode builds, device logs and Mac or Linux desktops. Use alongside
   embody-browser when the task also needs remote Chrome.
-  Use it for Embody MCP setup and to try Embody through the free trial
+  Use it for TestMu AI - Embody MCP setup and to try TestMu AI - Embody through the free trial
   without an account.
 license: Apache-2.0
 metadata:
@@ -14,16 +14,16 @@ metadata:
   updated: "2026-12-15"
 ---
 
-# Embody by TestMu AI
+# TestMu AI - Embody
 
-Embody gives you a machine of your own for as long as the work needs it. You see the screen, tap, type and click like a person, run commands, install builds and read the device's logs. When you release it, it is cleaned for the next user.
+TestMu AI - Embody gives you a machine of your own for as long as the work needs it. You see the screen, tap, type and click like a person, run commands, install builds and read the device's logs. When you release it, it is cleaned for the next user.
 
 - **Server URL:** `https://embody-mcp.lambdatest.com/mcp`
 - **Config name:** `embody` (the name you give the server in your client)
 - **Transport:** Streamable HTTP; STDIO through `mcp-remote` only as a fallback
 - **Auth:** OAuth with a TestMu AI account; `Authorization: Basic base64(username:access_key)` for CI
 - **Full instructions:** https://github.com/LambdaTest/embody/blob/main/AGENTS.md (every client's setup, CI, tools, errors)
-- **Not this:** `mcp.lambdatest.com` is the TestMu AI MCP server for test data. To drive a machine, use Embody.
+- **Not this:** `mcp.lambdatest.com` is the TestMu AI MCP server for test data. To drive a machine, use TestMu AI - Embody.
 - **Only a web browser?** The `embody-browser` skill gives a cloud Chrome over CDP without leasing a machine. Use it for web-only work and this skill when the work needs a machine; they share one account, its credits and its session limit.
 
 For installation only, follow the [install instructions](https://github.com/LambdaTest/embody#install-the-skills). Copy whole skill directories, including references and scripts. Skip session creation and smoke tests.
@@ -63,7 +63,32 @@ No TestMu AI account? Offer the free trial first: 60 minutes and 100 credits on 
 3. Keep the token secret (Keychain, an environment variable, a 0600 file outside the project) and connect to `mcp_url` with `Authorization: Bearer <access_token>`, then `lease_get` and `lease_create` as usual.
 4. Give the person `claim_url` to keep the work in a real account.
 
-If the trial answers 429 (this device has had its trial) or 503 (trials are off), or for anything past the trial, give the person this link to sign up: https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com. The free plan includes Embody credits. When they are done, sign in (Step 1) and call `lease_get` to check what the account can lease. Never retry a trial with a made-up `device_id`.
+If the trial answers 429 (this device has had its trial) or 503 (trials are off), or for anything past the trial, give the person this link to sign up: https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com. The free plan includes TestMu AI - Embody credits. When they are done, sign in (Step 1) and call `lease_get` to check what the account can lease. Never retry a trial with a made-up `device_id`.
+
+## Signing in
+
+The OAuth client chooses the `redirect_uri`; the auth server only shows it on the consent screen. Choose it by where the agent runs.
+
+### Local: Claude Code on the person's computer (`CLAUDE_CODE_REMOTE` is not set)
+Do not build an auth URL yourself. Claude Code signs in on its own:
+1. `claude mcp add --transport http embody https://embody-mcp.lambdatest.com/mcp`
+2. Ask the person to run `/mcp`, choose `embody`, and sign in. Claude Code opens the browser, registers with a `http://localhost:<random port>/callback` redirect and receives the code itself.
+
+### Cloud: Claude Code in the cloud or any agent with no local browser (`CLAUDE_CODE_REMOTE=true`, or localhost cannot be reached)
+Localhost cannot receive the redirect here. Use the hosted code page:
+1. Register a client at `https://auth.lambdatest.com/oauth2/register` with
+   `redirect_uris: ["https://embody.lambdatest.com/auth/code"]`, `token_endpoint_auth_method: "none"`,
+   `grant_types: ["authorization_code","refresh_token"]`, `client_name: "<agent name> (cloud)"`.
+2. Make a PKCE pair (S256) and a random `state`. Keep the `code_verifier` private; never show it.
+3. Give the person this URL:
+   `https://auth.lambdatest.com/oauth2/authorize?response_type=code&client_id=<id>&redirect_uri=https%3A%2F%2Fembody.lambdatest.com%2Fauth%2Fcode&code_challenge=<challenge>&code_challenge_method=S256&state=<state>&resource=https%3A%2F%2Fembody-mcp.lambdatest.com%2Fmcp`
+4. After they click Authorize, the page shows a code. They copy it back to you.
+5. Check that the returned `state` matches, then POST to `https://auth.lambdatest.com/oauth2/token` with `grant_type=authorization_code`, `code`, `client_id`, `code_verifier` and the same `redirect_uri`.
+6. Send `Authorization: Bearer <access_token>` to the MCP server. Refresh with `grant_type=refresh_token` when it expires.
+
+If the agent's own rules forbid taking a pasted code (Claude Code in the cloud does), stop and tell the person to add the server as a connector in their client (claude.ai > Customize > Connectors), sign in there, and start a new session.
+
+Never ask for a TestMu access key or password.
 
 ## Step 2: Pick a machine
 
@@ -106,7 +131,7 @@ Other tools:
 - `record` (`start`, then `stop`): a screen recording of a desktop, the Simulator, the Android emulator or a real phone, up to an hour; `stop` answers with its link.
 - `lease_metrics`, and `logs` (`source: actions` on any lease; `app`, `system`, `crash` from a phone's or the emulator's device log).
 - `guide {topic}` for anything not covered here.
-- `report_issue`: when Embody keeps failing in a way `Next` does not fix, or the user needs something it cannot do, offer to report it. With the user's agreement it returns a pre-filled GitHub issue link for this repo; it files nothing, the user reviews and submits it. Keep screen text, app data and device logs out of it unless the user asks.
+- `report_issue`: when TestMu AI - Embody keeps failing in a way `Next` does not fix, or the user needs something it cannot do, offer to report it. With the user's agreement it returns a pre-filled GitHub issue link for this repo; it files nothing, the user reviews and submits it. Keep screen text, app data and device logs out of it unless the user asks.
 
 On a real phone, an app can open in landscape. If `look` is wider than tall or its content lies on its side, `device_control {action: "rotate", orientation: "portrait"}` before you tap or type: in landscape an iPhone tap can miss while `act` still answers done. Safari on iOS 26 and later has its address bar at the bottom of the screen.
 
@@ -143,7 +168,7 @@ lease_release {lease_id}
 - **Explore a flow.** Agree what to explore and for how long. Walk it as a new user would and note what is broken, confusing or hard to use, each with a screenshot.
 - **In CI.** Basic auth from CI secrets (see AGENTS.md), `labels` with the run ID on every lease, a `ttl_seconds` just above the job's worst case, a final step that releases this run's leases whatever happened, and never buy credits from CI.
 
-A failure in the user's app is the app's bug: report it to the user. `report_issue` is for problems with Embody itself.
+A failure in the user's app is the app's bug: report it to the user. `report_issue` is for problems with TestMu AI - Embody itself.
 
 ## Credits
 

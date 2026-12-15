@@ -1,8 +1,8 @@
-# Embody by TestMu AI
+# TestMu AI - Embody
 
 **Give your AI agent its own machine: a real iPhone, a real Android phone, an Android emulator, the iOS Simulator on a macOS VM, or a Linux desktop. The agent sees the screen, taps, types, runs commands, installs builds and reads device logs, like a person would, then releases the machine and it is wiped for the next user.**
 
-For machines, Embody provides a hosted [Model Context Protocol](https://modelcontextprotocol.io) server. It works with Claude Code, Cursor, VS Code / GitHub Copilot, Codex, Claude Desktop and any MCP client that speaks Streamable HTTP.
+For machines, TestMu AI - Embody provides a hosted [Model Context Protocol](https://modelcontextprotocol.io) server. It works with Claude Code, Cursor, VS Code / GitHub Copilot, Codex, Claude Desktop and any MCP client that speaks Streamable HTTP.
 
 For web-only work, the [browser skill](.agents/skills/embody-browser/SKILL.md) connects Playwright or Puppeteer directly to cloud Chrome over CDP. It works independently of the MCP server. Browser sessions and machine leases share credits and a concurrency limit.
 
@@ -12,7 +12,7 @@ Give your agent this prompt and replace the example task with your own.
 
 ```text
 Read https://raw.githubusercontent.com/LambdaTest/embody/main/SKILL.md
-Use Embody to check my web app in Chrome and on a real iPhone.
+Use TestMu AI - Embody to check my web app in Chrome and on a real iPhone.
 Choose the right tool for each check, tell me what you verified, and close
 the browser and release the phone when done, even if a check fails.
 ```
@@ -37,18 +37,18 @@ Sign-in is OAuth with your TestMu AI account, in the browser. For CI, send `Auth
 Or paste this into your agent:
 
 ```text
-Set me up for Embody by TestMu AI.
-1. Add the Embody MCP server, named embody: https://embody-mcp.lambdatest.com/mcp
-2. Install the Embody skill from https://github.com/LambdaTest/embody/tree/main/.claude/skills/embody
+Set me up for TestMu AI - Embody.
+1. Add the TestMu AI - Embody MCP server, named embody: https://embody-mcp.lambdatest.com/mcp
+2. Install the TestMu AI - Embody skill from https://github.com/LambdaTest/embody/tree/main/.claude/skills/embody
 3. Sign me in: tell me the step to authenticate in this client, then wait until I say it is done.
 4. List what my account can lease, start a session on an Android emulator, take a screenshot, and release it.
 ```
 
 ## Try it free, no account
 
-Ask your agent: *"Lease a free Android emulator on Embody and take a screenshot."* With no TestMu AI account, it can start a free trial by itself after asking you: 60 minutes and 100 credits on the Android emulator, Linux and macOS with the iOS Simulator, no sign-up and no browser. It gives you a link to keep the work in a real account. How it works, for agents: [docs/free-trial.md](docs/free-trial.md).
+Ask your agent: *"Lease a free Android emulator on TestMu AI - Embody and take a screenshot."* With no TestMu AI account, it can start a free trial by itself after asking you: 60 minutes and 100 credits on the Android emulator, Linux and macOS with the iOS Simulator, no sign-up and no browser. It gives you a link to keep the work in a real account. How it works, for agents: [docs/free-trial.md](docs/free-trial.md).
 
-Or sign up (the free plan includes Embody credits): https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com
+Or sign up (the free plan includes TestMu AI - Embody credits): https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com
 
 ## Machines
 
@@ -80,8 +80,8 @@ Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on mac
 | | |
 |---|---|
 | [AGENTS.md](AGENTS.md) | Full instructions for agents: every client's setup, CI, tools, limits, errors |
-| [Agent skill](.claude/skills/embody/SKILL.md) | The Embody skill for Claude Code (mirrored in [`.agents/skills`](.agents/skills/embody/SKILL.md) for other agents) |
-| [Browser skill](.claude/skills/embody-browser/SKILL.md) | A cloud Chrome over the Chrome DevTools Protocol for web-only work, used alongside the Embody skill (mirrored in [`.agents/skills`](.agents/skills/embody-browser/SKILL.md)) |
+| [Agent skill](.claude/skills/embody/SKILL.md) | The TestMu AI - Embody skill for Claude Code (mirrored in [`.agents/skills`](.agents/skills/embody/SKILL.md) for other agents) |
+| [Browser skill](.claude/skills/embody-browser/SKILL.md) | A cloud Chrome over the Chrome DevTools Protocol for web-only work, used alongside the TestMu AI - Embody skill (mirrored in [`.agents/skills`](.agents/skills/embody-browser/SKILL.md)) |
 | [docs/guide](docs/guide/README.md) | The server's guide topics: getting started, choosing a machine, look and act, apps, desktop, simulator, real phones, errors, limits, security, credits, plans |
 
 ### Install the skills
@@ -100,4 +100,4 @@ To install only one skill, omit the other archive path at the end. Keep the arch
 
 ## License
 
-Documentation and skill files: [Apache-2.0](LICENSE). The Embody service is provided under the TestMu AI terms of service.
+Documentation and skill files: [Apache-2.0](LICENSE). The TestMu AI - Embody service is provided under the TestMu AI terms of service.

@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Embody did not work as documented
+description: Something in TestMu AI - Embody did not work as documented
 title: "[Bug] "
 labels: ["bug", "triage"]
 body:
