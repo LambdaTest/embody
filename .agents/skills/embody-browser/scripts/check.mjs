@@ -3,7 +3,7 @@
 // It opens a real session, so it uses credits like any other. Run it for first setup or troubleshooting only.
 // Usage: node check.mjs [https://page-to-open]
 // With the TestMu Embody MCP server connected, the browser_endpoint tool returns this endpoint and headers for you; this script is the standalone (no-MCP) path.
-// Needs playwright-core (npm install playwright-core) and either EMBODY_TOKEN (OAuth bearer from signing in) or LT_USERNAME / LT_ACCESS_KEY in the environment.
+// Needs playwright-core (npm install playwright-core) and auth: LT_USERNAME / LT_ACCESS_KEY (Basic), or a bearer in EMBODY_TOKEN that an MCP agent passed in from browser_endpoint (in memory).
 
 // Playwright's debug logging (DEBUG=pw:*) prints the request headers, the token included, before any
 // error handler runs. Turn it off before the library loads.
@@ -13,13 +13,13 @@ const { chromium } = await import("playwright-core").catch(() => {
   process.exit(2);
 });
 
-// Prefer the OAuth bearer token from signing in to embody; fall back to Basic for CI.
+// Prefer Basic (LT_USERNAME/LT_ACCESS_KEY) when both are set so a stale EMBODY_TOKEN does not block; otherwise use the bearer an MCP agent passed in via EMBODY_TOKEN (from browser_endpoint, in memory).
 const { EMBODY_TOKEN: token, LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
-const auth = token ? "Bearer " + token
-  : user && accessKey ? "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64")
+const auth = user && accessKey ? "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64")
+  : token ? "Bearer " + token
   : null;
 if (!auth) {
-  console.error("Sign in to embody (token in EMBODY_TOKEN), or set LT_USERNAME and LT_ACCESS_KEY.");
+  console.error("Set LT_USERNAME and LT_ACCESS_KEY (Basic), or pass a bearer via EMBODY_TOKEN from browser_endpoint.");
   process.exit(2);
 }
 

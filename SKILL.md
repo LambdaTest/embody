@@ -31,7 +31,7 @@ Choose the smallest setup that can complete the task. This guide works on its ow
 
 Connect directly through the Chrome DevTools Protocol (CDP). With the TestMu Embody MCP server connected, call `browser_endpoint {os?}` to get a **CDP WebSocket `endpoint`** (and `headers`) to run a test against — connect Playwright or Puppeteer to it with `chromium.connectOverCDP(endpoint, { headers })` and drive the page. `os` is `ubuntu` (default), `macos-tahoe` or `macos-sequoia`, and the `Authorization` header is filled with your sign-in token (call it again for a fresh one). Without MCP, build the same endpoint as below. Each WebSocket creates a separate billable browser. Disconnecting destroys the session. A new connection starts fresh.
 
-For Node.js, run `npm install playwright-core` in the project if the client is missing. No local Chrome download is needed. Authenticate with the OAuth bearer token from signing in to embody (`EMBODY_TOKEN`); for CI, set `LT_USERNAME` and `LT_ACCESS_KEY` instead. Save the example as `browser.mjs` and run `node browser.mjs` only when a remote session is requested.
+For Node.js, run `npm install playwright-core` in the project if the client is missing. No local Chrome download is needed. With the MCP server, `browser_endpoint` returns the bearer `headers`; hand that token to the script via `EMBODY_TOKEN` in memory (never to disk). Without MCP or in CI, set `LT_USERNAME` and `LT_ACCESS_KEY` and the script builds a Basic header. Save the example as `browser.mjs` and run `node browser.mjs` only when a remote session is requested.
 
 The token or access key goes in the `Authorization` header, never in the URL. Construct the header in memory. Disable debug, verbose and trace output before loading the client. Never print the header, raw errors or response bodies.
 
@@ -39,13 +39,13 @@ The token or access key goes in the `Authorization` header, never in the URL. Co
 delete process.env.DEBUG; // debug logs print the Authorization header
 const { chromium } = await import("playwright-core");
 
-// Prefer the OAuth bearer token from signing in to embody (the same token the MCP server uses).
-// For CI or a run that cannot sign in interactively, fall back to Basic with LT_USERNAME / LT_ACCESS_KEY.
+// With MCP, browser_endpoint returns the bearer headers; hand that token to this script via EMBODY_TOKEN in memory (never to disk).
+// Without MCP or in CI, use Basic with LT_USERNAME / LT_ACCESS_KEY.
 const { EMBODY_TOKEN: token, LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
 const auth = token ? "Bearer " + token
   : user && accessKey ? "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64")
   : null;
-if (!auth) throw new Error("Sign in to embody (token in EMBODY_TOKEN), or set LT_USERNAME and LT_ACCESS_KEY.");
+if (!auth) throw new Error("Set LT_USERNAME and LT_ACCESS_KEY (Basic), or pass a bearer via EMBODY_TOKEN from browser_endpoint.");
 const caps = {}; // optional settings only; the token goes in the header
 const url = `wss://embody-api.lambdatest.com/agent/browser?capabilities=${encodeURIComponent(JSON.stringify(caps))}`;
 const headers = { Authorization: auth };

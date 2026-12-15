@@ -16,7 +16,7 @@ metadata:
 
 One WebSocket connection gives you a Chrome on Linux that is already running, in an isolated, single-use environment. Use a client that opens a single CDP connection. Each additional connection starts another billable browser. Closing the connection ends the session and the browser is deleted; nothing carries over to the next one.
 
-- **From MCP:** with the TestMu Embody MCP server connected, `browser_endpoint {os?}` returns a **CDP WebSocket `endpoint`** (and the `headers`) that you run a test against — connect your Playwright or Puppeteer test straight to it with `chromium.connectOverCDP(endpoint, { headers })` (Puppeteer `connect({ browserWSEndpoint, headers })`) and drive the page; no lease needed, your sign-in token already in the `Authorization` header (or Basic for CI). `os` is `ubuntu` (default), `macos-tahoe` or `macos-sequoia`; call it again for a fresh token. The rest of this skill is the manual path (same endpoint) for when MCP is not connected.
+- **From MCP:** with the TestMu Embody MCP server connected, `browser_endpoint {os?}` returns a **CDP WebSocket `endpoint`** (and `headers`) that you run a test against — connect your Playwright or Puppeteer test straight to it with `chromium.connectOverCDP(endpoint, { headers })` (Puppeteer `connect({ browserWSEndpoint, headers })`) and drive the page; no lease needed. Signed in with OAuth, the `headers` carry your bearer token — use them in memory; signed in with Basic, the tool returns `auth: "basic"` with empty `headers` and you build `Authorization: Basic base64(LT_USERNAME:LT_ACCESS_KEY)` yourself. `os` is `ubuntu` (default), `macos-tahoe` or `macos-sequoia`; the bearer expires with your sign-in, so call it again for a fresh one. The rest of this skill is the manual path (same endpoint) for when MCP is not connected.
 - **Endpoint:** `wss://embody-api.lambdatest.com/agent/browser?capabilities=<url-encoded JSON>`
 - **Availability:** Distinguish a site’s missing page from a failed CDP handshake. A `404` at connect means the browser is not available for this account or region: tell the person and, if the work can use a desktop browser, offer the person an Ubuntu machine lease through `embody` and wait for approval.
 - **Auth:** the same sign-in as TestMu Embody. Send the OAuth bearer token from signing in (the same token the MCP server uses): `Authorization: Bearer <access_token>`. For CI or a headless run that cannot sign in interactively, send `Authorization: Basic base64(username:access_key)` instead. `capabilities` holds settings only and may be `{}`, but must be present.
@@ -40,7 +40,7 @@ The two run on one account: the same credentials, the same credits, and one limi
 
 ## Step 1: Authorize
 
-Prefer the OAuth bearer token from signing in to TestMu Embody — the same account and the same token the MCP server uses (see the `embody` skill, or the repo [AGENTS.md](https://github.com/LambdaTest/embody/blob/main/AGENTS.md) "Signing in"). Read it from the environment (`EMBODY_TOKEN`) and send `Authorization: Bearer <access_token>`. For CI or any headless run that cannot do the interactive sign-in, set `LT_USERNAME` and `LT_ACCESS_KEY` and send `Authorization: Basic base64(username:access_key)` instead. Never ask for the token or access key in the chat.
+Two ways to authenticate. **With the MCP server connected** (preferred), call `browser_endpoint` — it returns `headers` carrying your sign-in **bearer** token; use them directly, in memory. To run the standalone example below as a separate `node` process, hand it that token via `EMBODY_TOKEN` in memory (never write it to disk) — that is the only thing that fills `EMBODY_TOKEN`; there is no separate place to read it from. **Without MCP, or in CI**, set `LT_USERNAME` and `LT_ACCESS_KEY`; the script builds `Authorization: Basic base64(username:access_key)` itself. Never ask for the token or access key in the chat.
 
 The token or access key travels in the `Authorization` header, not in the URL. Build the header in memory. Never print it, log it, or put it in a file, a screenshot, an issue or a commit, and never put the credentials in the URL or in `capabilities`.
 
@@ -75,13 +75,13 @@ Save as an ES module (`browser.mjs`, or any `.js` file in a project with `"type"
 delete process.env.DEBUG; // debug logs print the Authorization header
 const { chromium } = await import("playwright-core");
 
-// Prefer the OAuth bearer token from signing in to embody (the same token the MCP server uses).
-// For CI or a run that cannot sign in interactively, fall back to Basic with LT_USERNAME / LT_ACCESS_KEY.
+// With MCP, browser_endpoint returns the bearer headers; hand that token to this script via EMBODY_TOKEN in memory (never to disk).
+// Without MCP or in CI, use Basic with LT_USERNAME / LT_ACCESS_KEY.
 const { EMBODY_TOKEN: token, LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
 const auth = token ? "Bearer " + token
   : user && accessKey ? "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64")
   : null;
-if (!auth) throw new Error("Sign in to embody (token in EMBODY_TOKEN), or set LT_USERNAME and LT_ACCESS_KEY.");
+if (!auth) throw new Error("Set LT_USERNAME and LT_ACCESS_KEY (Basic), or pass a bearer via EMBODY_TOKEN from browser_endpoint.");
 const caps = {}; // optional settings only; the token goes in the header
 const url = `wss://embody-api.lambdatest.com/agent/browser?capabilities=${encodeURIComponent(JSON.stringify(caps))}`;
 const headers = { Authorization: auth };
