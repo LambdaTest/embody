@@ -12,7 +12,7 @@ Give your agent this prompt and replace the example task with your own.
 
 ```text
 Read https://raw.githubusercontent.com/LambdaTest/embody/main/SKILL.md
-Use TestMu AI - Embody to check my web app in Chrome and on a real iPhone.
+Use TestMu AI - Embody to check my web app on a real iPhone and in Chrome.
 Choose the right tool for each check, tell me what you verified, and close
 the browser and release the phone when done, even if a check fails.
 ```

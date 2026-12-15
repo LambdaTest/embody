@@ -12,22 +12,15 @@ It is not only a test runner. Use it whenever the work needs a device or a deskt
 - **Do a task.** Anything that needs a real phone or desktop: set up an environment, run a script on Linux, use an app.
 - **Test.** Run a flow, verify the result, keep evidence.
 
-## Choose a browser, a machine, or both
+## Choose a machine, a browser, or both
 
 | Task | Use | Finish |
 |---|---|---|
-| Check a web page in remote Chrome with Playwright or Puppeteer | [TestMu AI - Embody browser](https://raw.githubusercontent.com/LambdaTest/embody/main/.agents/skills/embody-browser/SKILL.md) over CDP | Close the browser in `finally` |
 | Build an app, run shell commands, or check a real phone | [TestMu AI - Embody machines](https://raw.githubusercontent.com/LambdaTest/embody/main/.agents/skills/embody/SKILL.md) through MCP | Call `lease_release` |
+| Check a web page in remote Chrome with Playwright or Puppeteer | [TestMu AI - Embody browser](https://raw.githubusercontent.com/LambdaTest/embody/main/.agents/skills/embody-browser/SKILL.md) over CDP | Close the browser in `finally` |
 | Check an Android order and its web admin view | Use both skills. Run the checks in sequence if only one slot is available. | Clean up each session independently, including on failure or cancellation |
 
 Both use the account’s credits and concurrency limit. Start only the sessions the task needs. The MCP setup, tools and machine limits below apply to machine leases.
-
-## Cloud Chrome over CDP
-
-1. Use the installed `embody-browser` skill or the browser link above for the runnable example. This workflow needs no MCP setup. Read `LT_USERNAME` and `LT_ACCESS_KEY` from the environment. Disable debug and trace logging before loading the client.
-2. Encode `{user, accessKey}` as URL-encoded JSON in the `capabilities` query parameter of `wss://embody-api.lambdatest.com/agent/browser`. Construct the URL in memory. Never print it or raw connection errors. Report only the HTTP status and a fixed explanation.
-3. Connect once with Playwright’s `chromium.connectOverCDP` or Puppeteer’s `connect`. Each socket creates a separate browser. Check the result on the page. Get approval for sign-ins and purchases, including after a disconnect.
-4. Close the browser when done. Connected idle time costs credits. The default idle timeout is five minutes. Disconnecting destroys the session.
 
 ## Machine setup at a glance
 
@@ -39,6 +32,13 @@ Both use the account’s credits and concurrency limit. Start only the sessions 
 | Auth | OAuth (TestMu AI account), or `Authorization: Basic base64(username:access_key)` for CI |
 | Billing | TestMu AI credits for the time a machine is held; machine plans. `credits_balance` and `guide {topic: "credits"}` have the balance and the rates |
 | Not this | `mcp.lambdatest.com`, the TestMu AI MCP server for test data. To drive a machine, use TestMu AI - Embody |
+
+## Cloud Chrome over CDP
+
+1. Use the installed `embody-browser` skill or the browser link above for the runnable example. This workflow needs no MCP setup. Read `LT_USERNAME` and `LT_ACCESS_KEY` from the environment. Disable debug and trace logging before loading the client.
+2. Encode `{user, accessKey}` as URL-encoded JSON in the `capabilities` query parameter of `wss://embody-api.lambdatest.com/agent/browser`. Construct the URL in memory. Never print it or raw connection errors. Report only the HTTP status and a fixed explanation.
+3. Connect once with Playwright’s `chromium.connectOverCDP` or Puppeteer’s `connect`. Each socket creates a separate browser. Check the result on the page. Get approval for sign-ins and purchases, including after a disconnect.
+4. Close the browser when done. Connected idle time costs credits. The default idle timeout is five minutes. Disconnecting destroys the session.
 
 ## Rules
 
