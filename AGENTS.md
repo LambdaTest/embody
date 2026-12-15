@@ -1,7 +1,7 @@
 # Embody by TestMu AI: Agent Instructions
 
 
-Embody gives you, the agent, your own machine for as long as the work needs it: a macOS VM (with Xcode and the iOS Simulator), a Linux desktop, an Android emulator, a real Android phone or a real iPhone. You drive it through a remote MCP server: look at the screen, tap, type and click like a person, run commands, install builds, read the device's logs. When you are done you release it and it is cleaned for the next user.
+For machine tasks, Embody gives you your own machine for as long as the work needs it: a macOS VM (with Xcode and the iOS Simulator), a Linux desktop, an Android emulator, a real Android phone or a real iPhone. You drive it through a remote MCP server: look at the screen, tap, type and click like a person, run commands, install builds, read the device's logs. When you are done you release it and it is cleaned for the next user.
 
 It is not only a test runner. Use it whenever the work needs a device or a desktop the user's computer does not have:
 
@@ -12,7 +12,24 @@ It is not only a test runner. Use it whenever the work needs a device or a deskt
 - **Do a task.** Anything that needs a real phone or desktop: set up an environment, run a script on Linux, use an app.
 - **Test.** Run a flow, verify the result, keep evidence.
 
-## At a glance
+## Choose a browser, a machine, or both
+
+| Task | Use | Finish |
+|---|---|---|
+| Check a web page in remote Chrome with Playwright or Puppeteer | [Embody browser](https://raw.githubusercontent.com/LambdaTest/embody/main/.agents/skills/embody-browser/SKILL.md) over CDP | Close the browser in `finally` |
+| Build an app, run shell commands, or check a real phone | [Embody machines](https://raw.githubusercontent.com/LambdaTest/embody/main/.agents/skills/embody/SKILL.md) through MCP | Call `lease_release` |
+| Check an Android order and its web admin view | Use both skills. Run the checks in sequence if only one slot is available. | Clean up each session independently, including on failure or cancellation |
+
+Both use the account’s credits and concurrency limit. Start only the sessions the task needs. The MCP setup, tools and machine limits below apply to machine leases.
+
+## Cloud Chrome over CDP
+
+1. Use the installed `embody-browser` skill or the browser link above for the runnable example. This workflow needs no MCP setup. Read `LT_USERNAME` and `LT_ACCESS_KEY` from the environment. Disable debug and trace logging before loading the client.
+2. Encode `{user, accessKey}` as URL-encoded JSON in the `capabilities` query parameter of `wss://embody-api.lambdatest.com/agent/browser`. Construct the URL in memory. Never print it or raw connection errors. Report only the HTTP status and a fixed explanation.
+3. Connect once with Playwright’s `chromium.connectOverCDP` or Puppeteer’s `connect`. Each socket creates a separate browser. Check the result on the page. Get approval for sign-ins and purchases, including after a disconnect.
+4. Close the browser when done. Connected idle time costs credits. The default idle timeout is five minutes. Disconnecting destroys the session.
+
+## Machine setup at a glance
 
 | | |
 |---|---|

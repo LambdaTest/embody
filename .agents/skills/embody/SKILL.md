@@ -1,20 +1,12 @@
 ---
 name: embody
 description: >
-  Gives the agent its own machine through Embody by TestMu AI's remote MCP
-  server - a macOS VM with Xcode and the iOS Simulator, a Linux desktop, an
-  Android emulator, a real Android phone or a real iPhone - to use the way a
-  person would. Build and run what you are developing and see it working,
-  debug with live device logs (logcat, iOS syslog), reproduce a bug, explore an
-  app or a flow end to end, check on real hardware, or do a task that needs a
-  device or desktop this computer does not have. Use when the user asks to set
-  up Embody, mentions TestMu AI or LambdaTest machines, or wants something run,
-  built, tested, checked, reproduced or debugged on a Mac, Linux box, emulator,
-  simulator or phone.
-  Works without an account through a free trial the agent can start itself.
-  Triggers on: "Embody", "embody-mcp.lambdatest.com", "lease a machine",
-  "real iPhone", "real Android phone", "cloud Mac", "iOS Simulator",
-  "Android emulator", "device logs", "free trial", "try Embody".
+  Use embody for TestMu AI machine leases via MCP. Choose it for real iPhones
+  (including Safari web checks), Android phones, emulators, iOS Simulator,
+  Xcode builds, device logs and Mac or Linux desktops. Use alongside
+  embody-browser when the task also needs remote Chrome.
+  Use it for Embody MCP setup and to try Embody through the free trial
+  without an account.
 license: Apache-2.0
 metadata:
   author: TestMu AI
@@ -32,6 +24,9 @@ Embody gives you a machine of your own for as long as the work needs it. You see
 - **Auth:** OAuth with a TestMu AI account; `Authorization: Basic base64(username:access_key)` for CI
 - **Full instructions:** https://github.com/LambdaTest/embody/blob/main/AGENTS.md (every client's setup, CI, tools, errors)
 - **Not this:** `mcp.lambdatest.com` is the TestMu AI MCP server for test data. To drive a machine, use Embody.
+- **Only a web browser?** The `embody-browser` skill gives a cloud Chrome over CDP without leasing a machine. Use it for web-only work and this skill when the work needs a machine; they share one account, its credits and its session limit.
+
+For installation only, follow the [install instructions](https://github.com/LambdaTest/embody#install-the-skills). Copy whole skill directories, including references and scripts. Skip session creation and smoke tests.
 
 The server describes itself. What it tells you at run time wins over this file: the tool list, `lease_get`, each lease's `capabilities`, and `guide {topic}`. Read those instead of assuming.
 

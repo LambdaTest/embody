@@ -1,0 +1,13 @@
+name: Check skills
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  skills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/skills.py
+      - run: node --check .agents/skills/embody-browser/scripts/check.mjs

@@ -2,6 +2,14 @@
 
 Changes to the Embody service, its tools and these docs that users and agents notice. The server reports its version in `serverInfo` when a client connects.
 
+## Unreleased
+
+- The [root skill](SKILL.md) brings cloud Chrome and machine leases together in a single prompt.
+
+- [Agent instructions](AGENTS.md) now cover choosing a browser, a machine, or both. The [installation command](README.md#install-the-skills) installs both skills together.
+
+- Browser skill (`embody-browser` 0.3): connect a CDP client such as Playwright to a cloud Chrome for web-only work, alongside the Embody skill for machines.
+
 ## 2026-12-15
 
 - Free trial with no account, documented for agents: [docs/free-trial.md](docs/free-trial.md), also in the skill as `references/free-trial.md`. The skill, AGENTS.md, README and llms.txt offer it before sign-up.

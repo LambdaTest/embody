@@ -16,3 +16,7 @@ Embody is a hosted service run by TestMu AI. This repository holds its documenta
 - Search existing issues first.
 - Never paste access keys, tokens, `Authorization` headers, or screenshots that show private data. Redact them as `<redacted>`.
 - Security problems go to [SECURITY.md](SECURITY.md), not to a public issue.
+
+## Maintaining skills
+
+Edit the canonical files in `.agents/skills/`. Run `python3 scripts/skills.py --sync` to refresh the Claude Code copies, then `python3 scripts/skills.py` to check mirror content and local links. Remove obsolete mirror files explicitly. Include both copies in the same change. When changing skill descriptions, run the [routing checks](tests/skill-routing.md).
