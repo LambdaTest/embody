@@ -40,4 +40,8 @@ Options: `--client=claude,cursor,vscode,codex,gemini` (only these), `--no-skills
 { "mcpServers": { "embody": { "command": "npx", "args": ["-y", "@testmuai/embody", "mcp"] } } }
 ```
 
+## Releases
+
+Every push to `main` that changes `cli/` or the bundled skills (`.agents/skills`) publishes the next patch version to npm with provenance and tags it `cli-v<version>` ([release workflow](../.github/workflows/release-cli.yml)). For a minor or major release, raise `version` in `cli/package.json`, or run the workflow by hand with a bump or an exact version. The skills' guide references are synced from the MCP server after each prod release, so they ship here too.
+
 Requires Node.js 18 or higher. License: Apache-2.0.

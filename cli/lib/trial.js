@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { platform } from "node:os";
 import { join } from "node:path";
-import { PACKAGE, authUrl, stateDir } from "./env.js";
+import { PACKAGE, VERSION, authUrl, stateDir } from "./env.js";
 
 const statePath = () => join(stateDir(), "trial.json");
 const tokenPath = () => join(stateDir(), "trial-token");
@@ -67,7 +67,7 @@ export function solve(challenge, difficulty) {
 async function post(path, body) {
   const answer = await fetch(`${authUrl()}${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json", "user-agent": PACKAGE },
+    headers: { "content-type": "application/json", "user-agent": `testmuai-embody/${VERSION}` },
     body: JSON.stringify(body ?? {}),
     signal: AbortSignal.timeout(15_000),
   });
