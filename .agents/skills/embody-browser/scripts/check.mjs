@@ -2,6 +2,7 @@
 // Optional smoke test for the TestMu Embody browser: connect, open a page, print its title, close.
 // It opens a real session, so it uses credits like any other. Run it for first setup or troubleshooting only.
 // Usage: node check.mjs [https://page-to-open]
+// With the TestMu Embody MCP server connected, the browser_endpoint tool returns this endpoint and headers for you; this script is the standalone (no-MCP) path.
 // Needs playwright-core (npm install playwright-core) and either EMBODY_TOKEN (OAuth bearer from signing in) or LT_USERNAME / LT_ACCESS_KEY in the environment.
 
 // Playwright's debug logging (DEBUG=pw:*) prints the request headers, the token included, before any

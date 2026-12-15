@@ -6,7 +6,7 @@ The refusal arrives as a failed WebSocket handshake. Read the HTTP status from t
 |---|---|---|
 | 400 at connect | a capability was rejected: a value out of range, a browser other than Chrome, an unknown country, `tunnel` with no tunnel running under that name, or `tunnel` together with `geoLocation` | fix the capabilities, or ask the person to start the tunnel; do not retry unchanged |
 | 404 at connect | the browser is not available for this account or region | tell the person; do not retry |
-| 401 at connect | the token or access key is invalid or expired | re-sign-in, or check the environment variables; tell the person |
+| 401 at connect | the token or access key is invalid or expired | with MCP, call `browser_endpoint` again for a fresh endpoint and token (the sign-in token expires); otherwise re-sign-in or check the environment variables; tell the person |
 | 403 at connect | the account's plan does not include the browser | tell the person |
 | 402, or a message about credits | no credits left | tell the person; buy only if they asked (`embody` skill, credits) |
 | 429, or a message about concurrency | the account is at its limit of sessions at once | close a session or release a lease you no longer need, then connect again |
