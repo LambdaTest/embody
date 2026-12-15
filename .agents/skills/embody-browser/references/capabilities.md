@@ -9,7 +9,7 @@
 | `queueTimeout` | seconds to wait for a browser when all are busy | 300 to 900 accepted, default 600; the wait itself ends at 600 |
 | `resolution` | window size, `<width>x<height>` | for example `1280x720`; default 1920x1080 |
 | `tunnel` | reach the person's localhost and private hosts through their running tunnel | `true` |
-| `tunnelName` | which tunnel, when the person runs more than one | the name they started it with |
+| `tunnelName` | which tunnel, when the person runs more than one; without it their running tunnel is used | the name they started it with |
 | `geoLocation` | the country the pages see the browser coming from | a two-letter country code, for example `US`, `GB` |
 
 Do not send other keys. The session's maximum length comes from the account's plan, not from a capability.

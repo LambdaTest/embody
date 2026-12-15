@@ -8,7 +8,7 @@ Changes to the Embody service, its tools and these docs that users and agents no
 
 - [Agent instructions](AGENTS.md) now cover choosing a browser, a machine, or both. The [installation command](README.md#install-the-skills) installs both skills together.
 
-- Browser skill (`embody-browser` 0.3): connect a CDP client such as Playwright to a cloud Chrome for web-only work, alongside the Embody skill for machines.
+- Browser skill (`embody-browser` 1.3): connect a CDP client such as Playwright to a cloud Chrome for web-only work, alongside the Embody skill for machines.
 
 ## 2026-12-15
 
