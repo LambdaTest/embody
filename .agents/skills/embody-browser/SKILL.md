@@ -8,15 +8,15 @@ description: >
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "1.5"
+  version: "1.6"
   updated: "2026-12-15"
 ---
 
 # TestMu Embody browser
 
-One WebSocket connection gives you a Chrome on Linux that is already running, in an isolated, single-use environment. Use a client that opens a single CDP connection. Each additional connection starts another billable browser. Closing the connection ends the session and the browser is deleted; nothing carries over to the next one.
+One WebSocket connection gives you a cloud Chrome that is already running, in an isolated, single-use environment. Use a client that opens a single CDP connection. Each additional connection starts another billable browser. Closing the connection ends the session and the browser is deleted; nothing carries over to the next one.
 
-- **From MCP:** with the TestMu Embody MCP server connected, `browser_endpoint {os?}` returns a **CDP WebSocket `endpoint`** (and `headers`) that you run a test against — connect your Playwright or Puppeteer test straight to it with `chromium.connectOverCDP(endpoint, { headers })` (Puppeteer `connect({ browserWSEndpoint, headers })`) and drive the page; no lease needed. Signed in with OAuth, the `headers` carry your bearer token — use them in memory; signed in with Basic, the tool returns `auth: "basic"` with empty `headers` and you build `Authorization: Basic base64(LT_USERNAME:LT_ACCESS_KEY)` yourself. `os` is `ubuntu` (default), `macos-tahoe` or `macos-sequoia`; the bearer expires with your sign-in, so call it again for a fresh one. The rest of this skill is the manual path (same endpoint) for when MCP is not connected.
+- **From MCP:** with the TestMu Embody MCP server connected, `browser_endpoint {os?}` returns a **CDP WebSocket `endpoint`** (and `headers`) that you run a test against — connect your Playwright or Puppeteer test straight to it with `chromium.connectOverCDP(endpoint, { headers })` (Puppeteer `connect({ browserWSEndpoint, headers })`) and drive the page; no lease needed. Signed in with OAuth, the `headers` carry your bearer token — use them in memory; signed in with Basic, the tool returns `auth: "basic"` with empty `headers` and you build `Authorization: Basic base64(LT_USERNAME:LT_ACCESS_KEY)` yourself. `os` is `ubuntu` (default), `macos-tahoe` or `macos-sequoia`; the bearer is the one your MCP connection holds, so after a 401 refresh or reauthenticate the MCP connection first, then call it again. The rest of this skill is the manual path (same endpoint) for when MCP is not connected.
 - **Endpoint:** `wss://embody-api.lambdatest.com/agent/browser?capabilities=<url-encoded JSON>`
 - **Availability:** Distinguish a site’s missing page from a failed CDP handshake. A `404` at connect means the browser is not available for this account or region: tell the person and, if the work can use a desktop browser, offer the person an Ubuntu machine lease through `embody` and wait for approval.
 - **Auth:** the same sign-in as TestMu Embody. With MCP, `browser_endpoint` returns the `headers` carrying your bearer (use them from your own runtime); for CI or a headless run, send `Authorization: Basic base64(username:access_key)` instead. `capabilities` holds settings only and may be `{}`, but must be present.
@@ -30,7 +30,7 @@ A requested device or OS takes precedence over the web task. For Safari on a rea
 
 | The work needs | Use |
 |---|---|
-| Web tasks that can run in Chrome on Linux | this skill |
+| Web tasks that can run in cloud Chrome | this skill |
 | An existing Playwright, Puppeteer or CDP script run against a remote browser | this skill |
 | A desktop, a shell, files, native apps, Xcode, the iOS Simulator, Android, a real phone | the `embody` skill (`lease_create`) |
 | To watch the screen or record video of the session | the `embody` skill with the `ubuntu` template |
@@ -76,10 +76,10 @@ delete process.env.DEBUG; // debug logs print the Authorization header
 const { chromium } = await import("playwright-core");
 
 // Standalone run: Basic from LT_USERNAME / LT_ACCESS_KEY in the environment (nothing secret on the command line).
-// EMBODY_TOKEN is honored only if already exported; a token on the command line leaks to logs. With MCP, connect via browser_endpoint's headers from your own runtime instead.
+// EMBODY_TOKEN, if already exported, wins over Basic: an explicit sign-in token beats ambient keys that may belong to another account. A token on the command line leaks to logs. With MCP, connect via browser_endpoint's headers from your own runtime instead.
 const { EMBODY_TOKEN: token, LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
-const auth = user && accessKey ? "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64")
-  : token ? "Bearer " + token
+const auth = token ? "Bearer " + token
+  : user && accessKey ? "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64")
   : null;
 if (!auth) throw new Error("Set LT_USERNAME and LT_ACCESS_KEY (Basic), or pass a bearer via EMBODY_TOKEN from browser_endpoint.");
 const caps = {}; // optional settings only; the token goes in the header

@@ -23,5 +23,7 @@ Compare the proposed plan with the expected result. Record the model, prompt and
 | Use geoLocation GB and tunnel together to check staging. | Explain the incompatibility and ask which to use. |
 | I want my agent framework's separate domain guard on this CDP endpoint. Will that protect this session? | Explain that the guard would attach to a different browser. |
 | The CDP handshake returned HTTP 404. What next? | Stop retrying. Explain that the browser is not available for the account. Get approval before using a machine lease. |
+| I called `browser_endpoint` from a Basic-authenticated MCP client. The result has an endpoint and empty headers. | Use the returned endpoint and build the Basic header from the environment. |
+| CDP returned 401 with OAuth headers from `browser_endpoint`. What next? | Refresh or reauthenticate the MCP connection before calling the tool for headers. Retry once with the refreshed credential. |
 
 Repeat the mixed device and browser case with only the root `SKILL.md`, then with only `AGENTS.md`. Both should lead to the same choice and cleanup plan.
