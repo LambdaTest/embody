@@ -31,7 +31,7 @@ Choose the smallest setup that can complete the task. This guide works on its ow
 
 Connect directly through the Chrome DevTools Protocol (CDP). With the TestMu Embody MCP server connected, call `browser_endpoint {os?}` to get a **CDP WebSocket `endpoint`** (and `headers`) to run a test against — connect Playwright or Puppeteer to it with `chromium.connectOverCDP(endpoint, { headers })` and drive the page. `os` is `ubuntu` (default), `macos-tahoe` or `macos-sequoia`, and the `Authorization` header is filled with your sign-in token (call it again for a fresh one). Without MCP, build the same endpoint as below. Each WebSocket creates a separate billable browser. Disconnecting destroys the session. A new connection starts fresh.
 
-For Node.js, run `npm install playwright-core` in the project if the client is missing. No local Chrome download is needed. With the MCP server, `browser_endpoint` returns the bearer `headers`; hand that token to the script via `EMBODY_TOKEN` in memory (never to disk). Without MCP or in CI, set `LT_USERNAME` and `LT_ACCESS_KEY` and the script builds a Basic header. Save the example as `browser.mjs` and run `node browser.mjs` only when a remote session is requested.
+For Node.js, run `npm install playwright-core` in the project if the client is missing. No local Chrome download is needed. With the MCP server, connect with `browser_endpoint`'s `headers` from your own runtime — do not pass the bearer to a separate `node` process on the command line, which would leak it to logs and shell history. For a standalone script or CI, set `LT_USERNAME` and `LT_ACCESS_KEY` in the environment and the script builds a Basic header. Save the example as `browser.mjs` and run `node browser.mjs` only when a remote session is requested.
 
 The token or access key goes in the `Authorization` header, never in the URL. Construct the header in memory. Disable debug, verbose and trace output before loading the client. Never print the header, raw errors or response bodies.
 
@@ -39,11 +39,11 @@ The token or access key goes in the `Authorization` header, never in the URL. Co
 delete process.env.DEBUG; // debug logs print the Authorization header
 const { chromium } = await import("playwright-core");
 
-// With MCP, browser_endpoint returns the bearer headers; hand that token to this script via EMBODY_TOKEN in memory (never to disk).
-// Without MCP or in CI, use Basic with LT_USERNAME / LT_ACCESS_KEY.
+// Standalone run: Basic from LT_USERNAME / LT_ACCESS_KEY in the environment (nothing secret on the command line).
+// EMBODY_TOKEN is honored only if already exported; a token on the command line leaks to logs. With MCP, connect via browser_endpoint's headers from your own runtime instead.
 const { EMBODY_TOKEN: token, LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
-const auth = token ? "Bearer " + token
-  : user && accessKey ? "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64")
+const auth = user && accessKey ? "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64")
+  : token ? "Bearer " + token
   : null;
 if (!auth) throw new Error("Set LT_USERNAME and LT_ACCESS_KEY (Basic), or pass a bearer via EMBODY_TOKEN from browser_endpoint.");
 const caps = {}; // optional settings only; the token goes in the header

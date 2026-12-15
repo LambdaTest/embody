@@ -1,6 +1,6 @@
 # Connecting other clients
 
-Every client connects to the same URL as in the skill, `wss://embody-api.lambdatest.com/agent/browser?capabilities=<url-encoded JSON>`, and sends the same `Authorization` header as the skill: `Bearer <access_token>` from signing in to TestMu Embody, or `Basic base64(username:access_key)` for CI. Build the header from environment variables and never print it. With the TestMu Embody MCP server connected, `browser_endpoint {os?}` returns this same **CDP WebSocket `endpoint`** and the `headers` to run a test against, so you can skip building them by hand — the `headers` carry your bearer when you signed in with OAuth; with Basic the tool returns empty `headers` and you build the Basic header (`os` is `ubuntu` by default, or `macos-tahoe` / `macos-sequoia`).
+Every client connects to the same URL as in the skill, `wss://embody-api.lambdatest.com/agent/browser?capabilities=<url-encoded JSON>`, and sends the same `Authorization` header as the skill: a bearer from `browser_endpoint` (with MCP), or `Basic base64(username:access_key)` for CI / non-MCP. Build the header from environment variables and never print it. With the TestMu Embody MCP server connected, `browser_endpoint {os?}` returns this same **CDP WebSocket `endpoint`** and the `headers` to run a test against, so you can skip building them by hand — the `headers` carry your bearer when you signed in with OAuth; with Basic the tool returns empty `headers` and you build the Basic header (`os` is `ubuntu` by default, or `macos-tahoe` / `macos-sequoia`).
 
 ## Playwright, Python
 
