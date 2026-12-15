@@ -33,18 +33,20 @@ Connect directly through the Chrome DevTools Protocol (CDP). This works without 
 
 For Node.js, run `npm install playwright-core` in the project if the client is missing. No local Chrome download is needed. Have the user set `LT_USERNAME` and `LT_ACCESS_KEY` privately. Save the example as `browser.mjs` and run `node browser.mjs` only when a remote session is requested.
 
-The connection URL contains the access key. Construct it in memory. Disable debug, verbose and trace output before loading the client. Never print the URL, raw errors or response bodies.
+The access key goes in the `Authorization` header, never in the URL. Construct the header in memory. Disable debug, verbose and trace output before loading the client. Never print the header, raw errors or response bodies.
 
 ```js
-delete process.env.DEBUG; // Playwright debug logs print the URL, access key included
+delete process.env.DEBUG; // Playwright debug logs print the request headers, access key included
 const { chromium } = await import("playwright-core");
 
-const caps = { user: process.env.LT_USERNAME, accessKey: process.env.LT_ACCESS_KEY };
-if (!caps.user || !caps.accessKey) throw new Error("Set LT_USERNAME and LT_ACCESS_KEY first.");
+const { LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
+if (!user || !accessKey) throw new Error("Set LT_USERNAME and LT_ACCESS_KEY first.");
+const caps = {}; // optional settings only; the credentials go in the header
 const url = `wss://embody-api.lambdatest.com/agent/browser?capabilities=${encodeURIComponent(JSON.stringify(caps))}`;
+const headers = { Authorization: "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64") };
 
-// Never print the raw connect error: the client or the server can echo the URL or the credentials in it.
-const browser = await chromium.connectOverCDP(url, { timeout: 120_000 }).catch((e) => {
+// Never print the raw connect error: a server can echo the credentials in it.
+const browser = await chromium.connectOverCDP(url, { headers, timeout: 120_000 }).catch((e) => {
   const status = String(e?.message).match(/WebSocket error: \S+ (\d{3})\b/)?.[1]; // the handshake line only, not the body
   throw new Error(status ? `connect refused: HTTP ${status}` : "connect failed (details withheld: they can contain the access key)");
 });

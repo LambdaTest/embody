@@ -8,7 +8,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "1.3"
+  version: "1.4"
   updated: "2026-12-15"
 ---
 
@@ -18,7 +18,7 @@ One WebSocket connection gives you a Chrome on Linux that is already running, in
 
 - **Endpoint:** `wss://embody-api.lambdatest.com/agent/browser?capabilities=<url-encoded JSON>`
 - **Availability:** Distinguish a site’s missing page from a failed CDP handshake. A `404` at connect means the browser is not available for this account or region: tell the person and, if the work can use a desktop browser, offer the person an Ubuntu machine lease through `embody` and wait for approval.
-- **Auth:** the same TestMu AI username and access key as Embody, sent inside `capabilities`.
+- **Auth:** the same TestMu AI username and access key as Embody, sent as `Authorization: Basic base64(username:access_key)` on the WebSocket request. `capabilities` holds settings only and may be `{}`, but must be present.
 - **Protocol:** plain CDP. There is no session to create first and no API call to end it.
 
 ## Browser or machine?
@@ -41,12 +41,12 @@ The two run on one account: the same credentials, the same credits, and one limi
 
 Read `LT_USERNAME` and `LT_ACCESS_KEY` from the environment. If they are missing, ask the person to set them in their shell or secret store; never ask for the access key in the chat.
 
-The access key travels in the connection URL. Never print the URL, log it, or put it in a file, a screenshot, an issue or a commit. Build it in memory.
+The access key travels in the `Authorization` header, not in the URL. Build the header in memory. Never print it, log it, or put it in a file, a screenshot, an issue or a commit, and never put the credentials in the URL or in `capabilities`.
 
 Errors and debug output leak it too:
 
-- A failed connect can put the full URL in the error message, the error object or a stack trace, and a server's error page can echo the credentials back. Catch connection errors and report only the HTTP status with a fixed message of your own, as the example and `scripts/check.mjs` do. Do not print a "cleaned" copy of the raw error.
-- Client debug logging prints the URL before any handler runs. Never run with `DEBUG=pw:*` (Playwright), `DEBUG=puppeteer:*` or a client's verbose or trace flag while connecting; unset `DEBUG` first.
+- A server's error page can echo the request headers back, and the client puts that body in the error message. Catch connection errors and report only the HTTP status with a fixed message of your own, as the example and `scripts/check.mjs` do. Do not print a "cleaned" copy of the raw error.
+- Client debug logging prints the request headers before any handler runs. Never run with `DEBUG=pw:*` (Playwright), `DEBUG=puppeteer:*` or a client's verbose or trace flag while connecting; unset `DEBUG` first.
 
 ## Step 2: Check the client
 
@@ -71,15 +71,17 @@ It opens a real browser session, so it uses credits like any other and counts to
 Save as an ES module (`browser.mjs`, or any `.js` file in a project with `"type": "module"`) and run it with `node`:
 
 ```js
-delete process.env.DEBUG; // Playwright debug logs print the URL, access key included
+delete process.env.DEBUG; // Playwright debug logs print the request headers, access key included
 const { chromium } = await import("playwright-core");
 
-const caps = { user: process.env.LT_USERNAME, accessKey: process.env.LT_ACCESS_KEY };
-if (!caps.user || !caps.accessKey) throw new Error("Set LT_USERNAME and LT_ACCESS_KEY first.");
+const { LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
+if (!user || !accessKey) throw new Error("Set LT_USERNAME and LT_ACCESS_KEY first.");
+const caps = {}; // optional settings only; the credentials go in the header
 const url = `wss://embody-api.lambdatest.com/agent/browser?capabilities=${encodeURIComponent(JSON.stringify(caps))}`;
+const headers = { Authorization: "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64") };
 
-// Never print the raw connect error: the client or the server can echo the URL or the credentials in it.
-const browser = await chromium.connectOverCDP(url, { timeout: 120_000 }).catch((e) => {
+// Never print the raw connect error: a server can echo the credentials in it.
+const browser = await chromium.connectOverCDP(url, { headers, timeout: 120_000 }).catch((e) => {
   const status = String(e?.message).match(/WebSocket error: \S+ (\d{3})\b/)?.[1]; // the handshake line only, not the body
   throw new Error(status ? `connect refused: HTTP ${status}` : "connect failed (details withheld: they can contain the access key)");
 });
