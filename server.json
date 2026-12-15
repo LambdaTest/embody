@@ -14,5 +14,34 @@
       "type": "streamable-http",
       "url": "https://embody-mcp.lambdatest.com/mcp"
     }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@testmuai/embody",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "LT_USERNAME",
+          "description": "TestMu AI username. Leave LT_USERNAME and LT_ACCESS_KEY unset to start the free trial.",
+          "isRequired": false
+        },
+        {
+          "name": "LT_ACCESS_KEY",
+          "description": "TestMu AI access key.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
   ]
 }
