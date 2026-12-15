@@ -24,7 +24,11 @@ models per real-device template with their OS versions), or stop and tell the us
 - Buttons: `device_control {action: home | back | volume_up | volume_down}`. alert is NOT_AVAILABLE: look and tap
   the alert's button. open_url is the iOS Simulator's only (UNSUPPORTED_ON_MACHINE on real phones): act
   `launch` com.apple.mobilesafari (real-ios) or com.android.chrome (real-android), tap the address bar, type the URL
-  and key enter; or app_control launch the app and navigate.
+  and key enter; or app_control launch the app and navigate. In portrait, Safari on iOS 26 and later has its address bar
+  at the bottom of the screen.
+- Orientation: a phone can open an app in landscape, the way it sits in its rack. A look with width > height, or one
+  whose content lies on its side, is landscape: rotate to portrait before you tap or type. On an iPhone, taps in
+  landscape can miss while act still answers done, so check with look. Launching an app can turn the phone back.
 - Rotate: `device_control {action: rotate, orientation: portrait | landscape}` (also android-emulator), then look:
   x,y follow the new orientation. Desktops and the iOS Simulator do not rotate (NOT_AVAILABLE).
 - Screenshots arrive full size and are scaled by the server, so a look takes a little longer than on an emulator.

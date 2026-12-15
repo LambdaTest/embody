@@ -11,7 +11,7 @@ It can change or delete anything on the machine. A long job: detach it in the co
 - `push {remote_path, content | content_base64}`; `url` is NOT_AVAILABLE: download with exec `curl -fLo`.
 - `pull {remote_path}`: inline up to 256 KB (text as content, binary as content_base64);
   a bigger file on macOS: `pull {remote_path, offset, length}` in parts of at most 262144 bytes (next_offset says
-  where the next one starts); on Linux and the emulator,
+  where the next one starts), or run `lt-agent files pull` locally; on Linux and the emulator,
   split it with exec (`split -b 262144 <file> <file>.part-`) and pull each part.
 - `list {remote_path}` (default ~). `~` is the lease user's home.
 - `stat`, `delete {recursive?}`, `move {to_path}`, `mkdir` (with parents) on remote_path; macOS only (Linux and the emulator: exec).

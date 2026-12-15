@@ -9,15 +9,17 @@ description: >
   app or a flow end to end, check on real hardware, or do a task that needs a
   device or desktop this computer does not have. Use when the user asks to set
   up Embody, mentions TestMu AI or LambdaTest machines, or wants something run,
-  built, checked or debugged on a Mac, Linux box, emulator, simulator or phone.
+  built, tested, checked, reproduced or debugged on a Mac, Linux box, emulator,
+  simulator or phone.
+  Works without an account through a free trial the agent can start itself.
   Triggers on: "Embody", "embody-mcp.lambdatest.com", "lease a machine",
   "real iPhone", "real Android phone", "cloud Mac", "iOS Simulator",
-  "Android emulator", "device logs".
+  "Android emulator", "device logs", "free trial", "try Embody".
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "1.2"
-  updated: "2026-12-14"
+  version: "1.3"
+  updated: "2026-12-15"
 ---
 
 # Embody by TestMu AI
@@ -28,12 +30,12 @@ Embody gives you a machine of your own for as long as the work needs it. You see
 - **Config name:** `embody` (the name you give the server in your client)
 - **Transport:** Streamable HTTP; STDIO through `mcp-remote` only as a fallback
 - **Auth:** OAuth with a TestMu AI account; `Authorization: Basic base64(username:access_key)` for CI
-- **Full instructions:** https://www.testmuai.com/embody/agents.md (every client's setup, CI, errors)
+- **Full instructions:** https://github.com/LambdaTest/embody/blob/main/AGENTS.md (every client's setup, CI, tools, errors)
 - **Not this:** `mcp.lambdatest.com` is the TestMu AI MCP server for test data. To drive a machine, use Embody.
 
 The server describes itself. What it tells you at run time wins over this file: the tool list, `lease_get`, each lease's `capabilities`, and `guide {topic}`. Read those instead of assuming.
 
-The `references/` folder next to this file holds the server's guide topics as of this skill's version (`references/getting-started.md`, `references/errors.md`, …). The live `guide {topic}` answer wins where they differ.
+The `references/` folder next to this file holds the server's guide topics as of this skill's version (`references/getting-started.md`, `references/errors.md`, …), and `references/free-trial.md`, the free trial for a person with no account. The live `guide {topic}` answer wins where they differ.
 
 ## What you can do with it
 
@@ -59,11 +61,18 @@ If the `embody` tools are already available, skip to Step 2. Otherwise add the s
 
 Sign-in happens in the browser. Never ask for an access key in the chat, and never write a key or token into a config file: reference an environment variable.
 
-No TestMu AI account? Ask the person to sign up at https://www.testmuai.com/register/ (a free plan is available), then sign in.
+No TestMu AI account? Offer the free trial first: 60 minutes and 100 credits on the Android emulator, Linux and macOS with the iOS Simulator, with no sign-up and no browser. On the person's yes, follow `references/free-trial.md`:
+
+1. `POST https://auth.lambdatest.com/api/agentic/trial/challenge`, then solve the proof of work (`sha256("<challenge>:<nonce>")` with `difficulty` leading zero bits; milliseconds).
+2. `POST https://auth.lambdatest.com/api/agentic/trial` with `device_id` (this machine's stable ID), `challenge`, `nonce`, `client_name`. The reply has `access_token`, `mcp_url` and `claim_url`.
+3. Keep the token secret (Keychain, an environment variable, a 0600 file outside the project) and connect to `mcp_url` with `Authorization: Bearer <access_token>`, then `lease_get` and `lease_create` as usual.
+4. Give the person `claim_url` to keep the work in a real account.
+
+If the trial answers 429 (this device has had its trial) or 503 (trials are off), or for anything past the trial, give the person this link to sign up: https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com. The free plan includes Embody credits. When they are done, sign in (Step 1) and call `lease_get` to check what the account can lease. Never retry a trial with a made-up `device_id`.
 
 ## Step 2: Pick a machine
 
-`lease_get` with no `lease_id` lists the user's active leases and the templates and OS versions this account may lease. Choose only from that list. An empty list on a new account means it cannot lease yet: wait a minute and call again.
+`lease_get` with no `lease_id` lists the user's active leases, the templates and OS versions this account may lease, and for real phones every model with its OS versions (pass one as `device`). Choose only from that list. An empty list on a new account means it cannot lease yet: wait a minute and call again.
 
 - To build, or to run iOS in a simulator: a macOS or iOS Simulator template.
 - Android: the Android emulator.
@@ -93,6 +102,8 @@ Machines differ in what they support (shell, files, a numbered UI tree, device l
 
 Keeping the machine: `lease_get {lease_id}` shows when the lease expires and how long it may sit idle (`idle_seconds_left`). Only calls to the machine (`look`, `act`, `exec`…) count as activity. If the work will outlast the lease, call `lease_extend {lease_id, seconds}` before `expires_at` (it also restarts the idle clock).
 
+Read `warnings` on every answer. It appears when the lease reaches its maximum lifetime in under 2 minutes, when the credits left pay for under about 10 minutes of it, or when it is about to end idle. Tell the user, then extend, save what you need or release, as the warning says.
+
 Other tools:
 - `device_control`: hardware buttons, rotate, open a URL. If an action answers `NOT_AVAILABLE` or `UNSUPPORTED_ON_MACHINE`, do what its `Next` says.
 - `simulator`: boot the iOS Simulator on a Mac, install and launch an app, then `look` and `act` with `target: simulator`.
@@ -100,6 +111,9 @@ Other tools:
 - `record` (`start`, then `stop`): a screen recording of a desktop, the Simulator, the Android emulator or a real phone, up to an hour; `stop` answers with its link.
 - `lease_metrics`, and `logs` (`source: actions` on any lease; `app`, `system`, `crash` from a phone's or the emulator's device log).
 - `guide {topic}` for anything not covered here.
+- `report_issue`: when Embody keeps failing in a way `Next` does not fix, or the user needs something it cannot do, offer to report it. With the user's agreement it returns a pre-filled GitHub issue link for this repo; it files nothing, the user reviews and submits it. Keep screen text, app data and device logs out of it unless the user asks.
+
+On a real phone, an app can open in landscape. If `look` is wider than tall or its content lies on its side, `device_control {action: "rotate", orientation: "portrait"}` before you tap or type: in landscape an iPhone tap can miss while `act` still answers done. Safari on iOS 26 and later has its address bar at the bottom of the screen.
 
 ## Installing an app
 
@@ -114,8 +128,8 @@ The hosted server cannot read files on the user's computer: give it an https URL
 ## Device logs
 
 - Real phones and the Android emulator. `lease_create` with `device_logs: true` captures from the first second; on a lease without it, the first `device_logs` call starts the capture (lines from before are missing).
-- `device_logs {lease_id}` returns the log and a `next_offset`. Pass `next_offset` next time to get only the new lines.
-- A long log is cut to its newest part and says `truncated`.
+- `device_logs {lease_id}` returns about the last 64 KB, with `skipped_bytes` for what came before. Pass `next_offset` next time to get only the new lines, `prev_offset` to page back, or `offset: 0` to read from the start. `truncated: true` means there is more than this answer.
+- For a crash, `logs {lease_id, source: "crash"}` picks out FATAL EXCEPTION, ANR, tombstone and iOS crash lines; `source: "app", app_id` keeps one app's lines.
 - After the lease ends, `device_logs {lease_id}` still reads the log kept at release.
 - `UNSUPPORTED_ON_MACHINE`: a desktop lease.
 
@@ -126,6 +140,15 @@ device_logs {lease_id}          → the stack trace is in the newest lines
 … fix, app_control {action: "install", source: "https://…/new.apk"}, try again …
 lease_release {lease_id}
 ```
+
+## Common jobs
+
+- **Test a build.** Agree the checks with the user first. Pick the machine from the build (.apk → `android-emulator`, zipped simulator .app → `ios-simulator`, .ipa or `lt://` → a real phone), install, launch, then for each check `look` → `act` → verify. Start `record` before and stop it after. Report each check as pass or fail with the screenshot that shows it.
+- **Reproduce a bug.** Lease the device and OS version the report names, with `device_logs: true`. Follow the reported steps exactly, one `act` each, with a `look` before and after; do not work around the bug. At the failure take a `look` and the logs. If it does not reproduce, retry once from a fresh launch, then say so. Report the environment, steps, expected, actual, screenshots and the log lines that matter.
+- **Explore a flow.** Agree what to explore and for how long. Walk it as a new user would and note what is broken, confusing or hard to use, each with a screenshot.
+- **In CI.** Basic auth from CI secrets (see AGENTS.md), `labels` with the run ID on every lease, a `ttl_seconds` just above the job's worst case, a final step that releases this run's leases whatever happened, and never buy credits from CI.
+
+A failure in the user's app is the app's bug: report it to the user. `report_issue` is for problems with Embody itself.
 
 ## Credits
 
@@ -144,5 +167,5 @@ lease_release {lease_id}
   - `UNSUPPORTED_ON_MACHINE`: use the alternative it names.
   - `BLOCKED_BY_POLICY` on a real phone is deliberate: don't work around it.
   - `LEASE_ENDED` on a retried `lease_create`: that idempotency key's lease is over; create with a new key.
-  - After `TIMEOUT`, `MACHINE_UNREACHABLE` or `INTERNAL` on `exec` or `act`, check the machine's state before repeating.
+  - After `TIMEOUT`, `MACHINE_UNREACHABLE` or `INTERNAL` on `exec` or `act`, check the machine's state before repeating. If it keeps happening, offer `report_issue`.
 - **Always release.**
