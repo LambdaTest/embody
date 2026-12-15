@@ -2,6 +2,13 @@
 
 Changes to the Embody service, its tools and these docs that users and agents notice. The server reports its version in `serverInfo` when a client connects.
 
+## 2026-12-15
+
+- `report_issue`: a pre-filled GitHub issue link for a bug or a feature request in this repo. It fills in the server version, the client, the time and the machine of a lease, and removes keys, tokens and emails. It files nothing; you review and submit it.
+- Answers carry `warnings` when a lease reaches its maximum lifetime in under 2 minutes, when the credits left pay for under about 10 minutes of it, or when it is about to end idle.
+- `lease_get` lists every phone model your plan includes (it showed only the first 15 per template).
+- Skill (`SKILL.md` 1.3), AGENTS.md and the guide pages updated for the above, for phones that open apps in landscape, and for Safari's bottom address bar on iOS 26. `device_control` `alert` is documented as not available.
+
 ## 2026-12-14
 
 - Public docs, agent skill (`SKILL.md` 1.2) and issue templates published here, documenting the service as of this date:

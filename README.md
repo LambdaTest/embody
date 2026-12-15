@@ -54,7 +54,7 @@ wait_for {lease_id, text}         → verify; never assume an action worked
 lease_release {lease_id}          → the machine is wiped
 ```
 
-Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on macOS, `app_upload` / `app_control` for builds, `device_logs` for logcat and the iOS syslog, `record` for screen recordings, `lease_metrics`, and `guide {topic}` for how-to from the server itself. Leases use TestMu AI credits per minute; see [Credits](docs/guide/credits.md).
+Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on macOS, `app_upload` / `app_control` for builds, `device_logs` for logcat and the iOS syslog, `record` for screen recordings, `lease_metrics`, `report_issue` for a pre-filled bug report or feature request here, and `guide {topic}` for how-to from the server itself. Leases use TestMu AI credits per minute; see [Credits](docs/guide/credits.md).
 
 ## Documentation
 
@@ -77,7 +77,7 @@ Other agents (Codex, Cursor, Gemini, Copilot): use [`.agents/skills/embody`](.ag
 
 ## Report a bug or ask for a feature
 
-[Open an issue](https://github.com/LambdaTest/embody/issues/new/choose). Include the lease ID, the template and OS version, your MCP client and the error code with its `Next:` line. **Never paste access keys, tokens or screenshots with private data.** Security issues: see [SECURITY.md](SECURITY.md).
+[Open an issue](https://github.com/LambdaTest/embody/issues/new/choose), or ask your agent to call `report_issue`, which pre-fills one for you to review and submit. Include the lease ID, the template and OS version, your MCP client and the error code with its `Next:` line. **Never paste access keys, tokens or screenshots with private data.** Security issues: see [SECURITY.md](SECURITY.md).
 
 ## License
 

@@ -94,7 +94,7 @@ Codex: in `~/.codex/config.toml`, `env_http_headers = { "Authorization" = "EMBOD
 | `real-android` | a real Android phone | hardware, real performance, OEM behaviour |
 | `real-ios` | a real iPhone | hardware, real performance, what the Simulator cannot show |
 
-Real phones come from a shared pool and can queue until one is free. Use the emulator or the Simulator unless the work needs real hardware.
+Real phones come from a shared pool and can queue until one is free. Use the emulator or the Simulator unless the work needs real hardware. A phone can open an app in landscape: when `look` is wider than tall, `device_control {action: "rotate", orientation: "portrait"}` before tapping or typing (an iPhone tap in landscape can miss while `act` answers done). Safari on iOS 26 and later has its address bar at the bottom.
 
 What each machine can do (also in `capabilities` on every lease):
 | Capability | Machines |
@@ -132,7 +132,7 @@ Machine tools take `lease_id` (not `lease_create`, `lease_get`, `guide` or the c
 |---|---|
 | `lease_create`, `lease_get`, `lease_extend`, `lease_release` | lease a machine (set `ttl_seconds` for the time the work needs), read or list leases, extend one before `expires_at` (also restarts the idle clock), end it |
 | `look`, `act`, `wait_for` | see the screen, act on it, wait for a change |
-| `device_control` | `home`, `back` (Android), `volume_up`, `volume_down` (phones), `open_url` (Simulator), `rotate` portrait or landscape (phones and the emulator), `alert` accept or dismiss. If an action answers `NOT_AVAILABLE`, do what `Next` says (for an alert: `look` and tap the button) |
+| `device_control` | `home`, `back` (Android), `volume_up`, `volume_down` (phones), `open_url` (Simulator), `rotate` portrait or landscape (phones and the emulator). `alert` is not available on any machine: `look` and tap the alert's button. If an action answers `NOT_AVAILABLE` or `UNSUPPORTED_ON_MACHINE`, do what `Next` says |
 | `simulator` | the iOS Simulator in a macOS lease: `list`, `boot`, `open_url`, `install` (a zipped .app already on the VM), `launch`; then `look`/`act` with `target: simulator` |
 | `app_upload`, `app_control` | `app_upload {url}` puts a build on the Android emulator; `app_control` `install` (https URL or `lt://…`; real phones mid-lease too, iPhone builds re-signed), `launch`, `stop`, `reset`, `uninstall`. Where a machine cannot do one, the error names what to use |
 | `exec`, `file_transfer` | run a shell command as the lease user (`sensitive: true` keeps it out of logs); push, pull (inline up to 256 KB) or list files |
@@ -140,6 +140,7 @@ Machine tools take `lease_id` (not `lease_create`, `lease_get`, `guide` or the c
 | `logs` | `source: actions`: what agents did on this lease through this server; `app`, `system`, `crash`: from a phone's or the emulator's device log |
 | `lease_metrics` | per-minute CPU, memory and network of the machine |
 | `record` | `start`, then `stop`: record the screen of a desktop, the Simulator, the Android emulator or a real phone, up to an hour; `stop` answers with the video's link |
+| `report_issue` | a pre-filled GitHub issue link (bug or feature request) for this repo, with the machine, client and server version filled in and keys, tokens and emails removed. It files nothing: the user reviews and submits it. Ask the user first |
 | `guide` | how-to from the server: getting-started, choosing-a-machine, look-and-act, apps, desktop, simulator, real-phones, errors, limits, security, credits, plans |
 | `credits_balance`, `buy_credits` | credits left; buy more (real money, only when the user asks) |
 | `plan_status`, `subscribe_plan`, `cancel_plan`, `set_billing_details` | machine plans and billing details (only when the user asks) |
@@ -167,10 +168,11 @@ Leasing uses credits for every minute a machine is held, from ready to release. 
 ## 7. Limits
 
 - Lifetime: `ttl_seconds` default 1800 (30 min), 60 to 21600 (6 h); a free account's leases last at most 1800 s, and a plan may set its own maximum. Set it at `lease_create` for the time the work needs. `lease_get {lease_id}` shows `expires_at`; call `lease_extend {lease_id, seconds}` before then to keep the lease. Where this file and the server disagree on a limit, the server is right: `guide {topic: "limits"}`.
-- Idle: `idle_timeout_seconds` default 600 (10 min). A ready lease with no machine call (`look`, `act`, `exec`…) for that long ends (`idle`); `lease_get` does not count, and shows `idle_seconds_left`.
+- Idle: `idle_timeout_seconds` default 600 (10 min), at most the TTL. A ready lease with no machine call (`look`, `act`, `exec`…) for that long ends (`idle`); `lease_get` does not count, and shows `idle_seconds_left`.
 - Waits: `lease_create`/`lease_get` at most 45 s a call. `act` 1-20 steps. `exec` timeout 1-600 s (default 60); output over 20,000 characters keeps the end. `file_transfer` pull inline up to 256 KB. Hosted request bodies up to 20 MB.
 - Network: each lease has a traffic rate limit and quota set by the plan; `lease_metrics` shows MB in and out. When the internet stops, check it, and lease a new machine for a fresh quota.
 - The hosted server cannot read files on the user's computer: pass https URLs or inline content.
+- Warnings: an answer carries `warnings` when the lease reaches its maximum lifetime in under 2 min, when the credits left pay for under about 10 min of it, or when it is about to end idle. Tell the user, then extend, save what you need or release.
 
 ## 8. Errors
 
@@ -205,6 +207,8 @@ A failed call returns `CODE: message` and `Next: <the call to make>`. Do what Ne
 
 `lease_create` never loses a lease: a transient failure returns `provisioning` with `lease_id` and `idempotency_key`; retry with the same key.
 
+When an error keeps coming back and `Next` does not fix it, or the user needs something Embody cannot do, offer `report_issue`.
+
 ## 9. Example requests
 
 - "Build this iOS app on a Mac and show me the settings screen in the Simulator."
@@ -217,4 +221,4 @@ A failed call returns `CODE: message` and `Next: <the call to make>`. Do what Ne
 
 - Sign up (free plan available): https://www.testmuai.com/register/
 - Pricing: `guide {topic: "credits"}` and `guide {topic: "plans"}` on the server
-- Support: https://www.testmuai.com/contact-us/, or [open an issue](https://github.com/LambdaTest/embody/issues/new/choose)
+- Support: https://www.testmuai.com/contact-us/, or [open an issue](https://github.com/LambdaTest/embody/issues/new/choose) (agents: `report_issue` pre-fills one)

@@ -21,4 +21,4 @@
 - app_control stop, reset and uninstall are NOT_AVAILABLE: the error names the exec command (`am force-stop`,
   `pm clear`, `xcrun simctl terminate booted <id>`) or, on real phones, release (the phone is wiped).
 - Launch by ID needs the package or bundle ID; otherwise look and tap the icon.
-- Hosted: local files never reach this server: host the build at an https URL the machine can reach.
+- Hosted: local files never reach this server. From your computer run `lt-agent app upload <file> --lease <id>`.

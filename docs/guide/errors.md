@@ -5,6 +5,7 @@ A failed call returns `CODE: message`, then `Next: <the call to make>`, sometime
 
 | code | what to do |
 |---|---|
+| NO_CREDENTIALS | set LT_USERNAME and LT_ACCESS_KEY, or run `lt-agent login` (stdio) |
 | UNAUTHORIZED | check the username and access key, or sign in again |
 | NOT_FOUND | lease_get {} lists your leases; a lease of another user is never visible |
 | NO_LEASE | lease_create |
@@ -31,7 +32,7 @@ A failed call returns `CODE: message`, then `Next: <the call to make>`, sometime
 | PAYMENT_REFUSED | the payment credential was refused (expired, wrong amount, not issued here): if you sent it before, call credits_balance first; otherwise call buy_credits again for a fresh price. From subscribe_plan: Next says whether a new approval or a fresh quote is needed |
 | PLANS_NOT_ALLOWED, PLAN_MOVED_TO_CARD, NO_PLAN, BILLING_DETAILS_REQUIRED, BILLING_DETAILS_SET | agent plans and billing details: see the plans topic |
 | WRONG_APP_TYPE | the build does not fit the machine (see the apps topic) |
-| LOCAL_PATH_UNAVAILABLE | pass an https URL or inline content |
+| LOCAL_PATH_UNAVAILABLE | hosted: pass a URL or content, or run lt-agent locally |
 | TIMEOUT | retry, or raise timeout_seconds (after exec or act: see below) |
 | RATE_LIMITED | slow down and retry |
 | RELEASE_UNCONFIRMED | the release got no answer and the lease may still run: lease_release {lease_id} again |
@@ -39,10 +40,18 @@ A failed call returns `CODE: message`, then `Next: <the call to make>`, sometime
 | DEVICE_UNAVAILABLE | the phone's agent never took the call (nothing ran): retry it in a few seconds |
 | DEVICE_ERROR | the phone failed the call (a tap that timed out…); after act: see below |
 | NETWORK, UNAVAILABLE, AUTH_UNAVAILABLE | "Embody is unavailable right now": try again in a few minutes |
-| INTERNAL | retry a call safe to repeat (look, lease_get…); report the message if it repeats; after exec or act: see below |
+| INTERNAL | retry a call safe to repeat (look, lease_get…); with the person's agreement, report_issue if it repeats; after exec or act: see below |
 
 - lease_create never loses a lease: a transient failure returns `status: provisioning` with lease_id and
   idempotency_key; an error after the lease existed carries both in Details. Retry with that idempotency_key.
 - exec and act steps are never retried for you, and after INTERNAL, MACHINE_UNREACHABLE, TIMEOUT, NETWORK or DEVICE_ERROR they
   may still have run: check the machine's state before running them again (look, a read-only exec). Next says so.
 - Resource reads fail with an MCP error whose message has the same `CODE: message Next: …`.
+
+## Reporting a bug or asking for a feature
+
+When Embody keeps failing in a way Next does not fix, or the person needs something it cannot do, offer to report it.
+With their agreement call `report_issue {kind: bug | feature, title, details, expected?, steps?, lease_id?, tool?,
+error?}` and give them the link it returns. It files nothing: they read, edit and submit it on GitHub
+(LambdaTest/embody, public) with their own account. Keys, tokens, URL queries and emails are removed, but keep screen
+text, app data and device logs out of it unless the person asks for them.

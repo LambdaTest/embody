@@ -16,8 +16,8 @@ description: >
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "1.2"
-  updated: "2026-12-14"
+  version: "1.3"
+  updated: "2026-12-15"
 ---
 
 # Embody by TestMu AI
@@ -93,6 +93,8 @@ Machines differ in what they support (shell, files, a numbered UI tree, device l
 
 Keeping the machine: `lease_get {lease_id}` shows when the lease expires and how long it may sit idle (`idle_seconds_left`). Only calls to the machine (`look`, `act`, `exec`…) count as activity. If the work will outlast the lease, call `lease_extend {lease_id, seconds}` before `expires_at` (it also restarts the idle clock).
 
+Read `warnings` on every answer. It appears when the lease reaches its maximum lifetime in under 2 minutes, when the credits left pay for under about 10 minutes of it, or when it is about to end idle. Tell the user, then extend, save what you need or release, as the warning says.
+
 Other tools:
 - `device_control`: hardware buttons, rotate, open a URL. If an action answers `NOT_AVAILABLE` or `UNSUPPORTED_ON_MACHINE`, do what its `Next` says.
 - `simulator`: boot the iOS Simulator on a Mac, install and launch an app, then `look` and `act` with `target: simulator`.
@@ -100,6 +102,9 @@ Other tools:
 - `record` (`start`, then `stop`): a screen recording of a desktop, the Simulator, the Android emulator or a real phone, up to an hour; `stop` answers with its link.
 - `lease_metrics`, and `logs` (`source: actions` on any lease; `app`, `system`, `crash` from a phone's or the emulator's device log).
 - `guide {topic}` for anything not covered here.
+- `report_issue`: when Embody keeps failing in a way `Next` does not fix, or the user needs something it cannot do, offer to report it. With the user's agreement it returns a pre-filled GitHub issue link for this repo; it files nothing, the user reviews and submits it. Keep screen text, app data and device logs out of it unless the user asks.
+
+On a real phone, an app can open in landscape. If `look` is wider than tall or its content lies on its side, `device_control {action: "rotate", orientation: "portrait"}` before you tap or type: in landscape an iPhone tap can miss while `act` still answers done. Safari on iOS 26 and later has its address bar at the bottom of the screen.
 
 ## Installing an app
 
@@ -144,5 +149,5 @@ lease_release {lease_id}
   - `UNSUPPORTED_ON_MACHINE`: use the alternative it names.
   - `BLOCKED_BY_POLICY` on a real phone is deliberate: don't work around it.
   - `LEASE_ENDED` on a retried `lease_create`: that idempotency key's lease is over; create with a new key.
-  - After `TIMEOUT`, `MACHINE_UNREACHABLE` or `INTERNAL` on `exec` or `act`, check the machine's state before repeating.
+  - After `TIMEOUT`, `MACHINE_UNREACHABLE` or `INTERNAL` on `exec` or `act`, check the machine's state before repeating. If it keeps happening, offer `report_issue`.
 - **Always release.**

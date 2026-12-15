@@ -19,6 +19,13 @@ Lease lifetime (lease service defaults):
 - `seconds_left` and `expires_at` are on every lease (lease_get, agent-infra://leases/{lease_id}).
 - Release when done: the TTL is the orphan guard, not a plan.
 - Where billing applies, a lease ends `credits_exhausted` as soon as the account's credits run out. See credits.
+- Every answer of a call on a ready lease ends with a note when the lease reaches its maximum lifetime in under 2 min
+  ("reaches its maximum lifetime in N s") or when the credits left pay for under about 10 min of it ("Credits are
+  low"); the same notes are in the answer's `warnings` list. Tell the person, and lease_extend, save your work or
+  release as the note says.
+- In a terminal, `lt-agent status` prints one line: the lease that ends first (time left, idle time, ⚠ under 2 min)
+  and the credits left. Claude Code shows it under the prompt with
+  `"statusLine": {"type": "command", "command": "lt-agent status"}` in its settings.
 
 Network: each lease has a rate limit and a quota of internet traffic (received and sent together) set by your plan.
 Everything the machine moves counts, including a fresh macOS VM's own background downloads (tens of MB in its first
