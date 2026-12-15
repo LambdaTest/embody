@@ -7,6 +7,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: TestMu AI
+  internal: true
 ---
 
 # TestMu Embody

@@ -11,3 +11,5 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/skills.py
       - run: node --check .agents/skills/embody-browser/scripts/check.mjs
+      - run: npm test
+        working-directory: skill-installer
