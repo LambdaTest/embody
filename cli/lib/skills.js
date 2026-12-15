@@ -1,26 +1,17 @@
-#!/usr/bin/env node
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PACKAGE, VERSION } from "./env.js";
 
-const PACKAGE = "@testmuai/embody-skill";
 const MARKER = ".embody-skill";
-const SOURCE = fileURLToPath(new URL("./skills", import.meta.url));
-const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+export const SOURCE = fileURLToPath(new URL("../skills", import.meta.url));
 
-// EMBODY_SKILL_HOME replaces the home folder, for tests only.
-const HOME = process.env.EMBODY_SKILL_HOME || homedir();
 // Gemini CLI also reads ~/.agents/skills, and warns on a skill found in both folders, so it shares Codex's folder.
-const AGENTS = [
-  { name: "Claude Code", home: join(HOME, ".claude"), dir: join(HOME, ".claude", "skills") },
-  { name: "Codex CLI", home: join(HOME, ".codex"), dir: join(HOME, ".agents", "skills") },
-  { name: "Gemini CLI", home: join(HOME, ".gemini"), dir: join(HOME, ".agents", "skills") },
+const agents = (home) => [
+  { name: "Claude Code", home: join(home, ".claude"), dir: join(home, ".claude", "skills") },
+  { name: "Codex CLI", home: join(home, ".codex"), dir: join(home, ".agents", "skills") },
+  { name: "Gemini CLI", home: join(home, ".gemini"), dir: join(home, ".agents", "skills") },
 ];
-
-const args = process.argv.slice(2);
-const force = args.includes("--force");
-const command = args.find((a) => a !== "--force") ?? "install";
 
 const skills = () => readdirSync(SOURCE, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
 const refuse = (target, verb) =>
@@ -52,22 +43,24 @@ function ourFrontmatter(target, skill) {
 const ours = (target, skill) => existsSync(join(target, MARKER)) || ourFrontmatter(target, skill);
 
 // Agents sharing a folder get one install, labelled with both names.
-function targets(agents) {
+function targets(list) {
   const byDir = new Map();
-  for (const agent of agents) byDir.set(agent.dir, [...(byDir.get(agent.dir) ?? []), agent.name]);
+  for (const agent of list) byDir.set(agent.dir, [...(byDir.get(agent.dir) ?? []), agent.name]);
   return [...byDir].map(([dir, names]) => ({ dir, name: names.join(", ") }));
 }
 
-function install() {
+export const bundled = () => existsSync(SOURCE);
+
+// Returns false when something was refused or failed.
+export function installSkills({ home, force, dryRun }) {
   let failed = 0;
   let refused = 0;
-  console.log(`Installing TestMu Embody skills v${version}\n`);
-  const present = AGENTS.filter((agent) => existsSync(agent.home));
-  for (const agent of AGENTS) if (!present.includes(agent)) console.log(`  skipped ${agent.name}: ${agent.home} not found`);
+  const list = agents(home);
+  const present = list.filter((agent) => existsSync(agent.home));
+  for (const agent of list) if (!present.includes(agent)) console.log(`  skipped ${agent.name}: ${agent.home} not found`);
   if (!present.length) {
-    console.error(`\nNo supported agent found. Install Claude Code, Codex CLI or Gemini CLI, then run this again.`);
-    process.exitCode = 1;
-    return;
+    console.log("  skipped skills: no Claude Code, Codex CLI or Gemini CLI found");
+    return true;
   }
   for (const { dir, name } of targets(present)) {
     for (const skill of skills()) {
@@ -81,30 +74,27 @@ function install() {
           continue;
         }
         const note = !existed ? "" : mine ? " (updated)" : " (replaced your folder, --force)";
-        rmSync(target, { recursive: true, force: true }); // no stale files after an upgrade
-        mkdirSync(dir, { recursive: true });
-        cpSync(join(SOURCE, skill), target, { recursive: true });
-        writeFileSync(join(target, MARKER), `${PACKAGE}@${version}\n`);
-        console.log(`  ok      ${name}: ${target}${note}`);
+        if (!dryRun) {
+          rmSync(target, { recursive: true, force: true }); // no stale files after an upgrade
+          mkdirSync(dir, { recursive: true });
+          cpSync(join(SOURCE, skill), target, { recursive: true });
+          writeFileSync(join(target, MARKER), `${PACKAGE}@${VERSION}\n`);
+        }
+        console.log(`  ok      ${name}: ${target}${note}${dryRun ? " (dry run)" : ""}`);
       } catch (error) {
         failed++;
         console.error(`  failed  ${name}: ${error.message}`);
       }
     }
   }
-  console.log(`
-Next: connect the TestMu Embody MCP server and sign in. In Claude Code:
-  claude mcp add --transport http embody https://embody-mcp.lambdatest.com/mcp
-  then run /mcp, pick embody and choose Authenticate.
-Other clients: https://github.com/LambdaTest/embody#connect-to-machines-through-mcp`);
   refusedTotal(refused, "installed", "replace");
-  if (failed || refused) process.exitCode = 1;
+  return !failed && !refused;
 }
 
 // Checks every folder, present agent or not, in case the agent was removed after the install.
-function uninstall() {
+export function uninstallSkills({ home, force, dryRun }) {
   let refused = 0;
-  for (const { dir } of targets(AGENTS)) {
+  for (const { dir } of targets(agents(home))) {
     for (const skill of skills()) {
       const target = join(dir, skill);
       if (!existsSync(target)) continue;
@@ -113,20 +103,10 @@ function uninstall() {
         refuse(target, "remove");
         continue;
       }
-      rmSync(target, { recursive: true, force: true });
-      console.log(`Removed ${target}`);
+      if (!dryRun) rmSync(target, { recursive: true, force: true });
+      console.log(`  removed ${target}${dryRun ? " (dry run)" : ""}`);
     }
   }
   refusedTotal(refused, "removed", "remove");
-  if (refused) process.exitCode = 1;
+  return !refused;
 }
-
-if (!["install", "uninstall"].includes(command)) {
-  const help = command === "--help" || command === "-h";
-  console.log(`Usage: npx ${PACKAGE} [install|uninstall] [--force]`);
-  if (!help) process.exitCode = 1;
-} else if (!existsSync(SOURCE)) {
-  console.error("The skills are not bundled. Run `npm run bundle` first.");
-  process.exitCode = 1;
-} else if (command === "install") install();
-else uninstall();

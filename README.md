@@ -23,6 +23,14 @@ The [global skill](SKILL.md) works from one URL. For repeat use, [install both s
 
 ## Connect to machines through MCP
 
+One command adds the server to Claude Code, Cursor, VS Code, Codex CLI and Gemini CLI, whichever you have, and installs the skills ([details](cli/README.md)):
+
+```bash
+npx @testmuai/embody
+```
+
+Or add it by hand:
+
 | Client | Add the server |
 |---|---|
 | Claude Code | `claude mcp add --transport http embody https://embody-mcp.lambdatest.com/mcp`, then `/mcp` → embody → Authenticate |
@@ -30,7 +38,9 @@ The [global skill](SKILL.md) works from one URL. For repeat use, [install both s
 | VS Code / Copilot | `.vscode/mcp.json`: `{"servers": {"embody": {"type": "http", "url": "https://embody-mcp.lambdatest.com/mcp"}}}` |
 | Codex CLI | `codex mcp add embody --url https://embody-mcp.lambdatest.com/mcp`, then `codex mcp login embody` |
 | Claude Desktop / Claude.ai | Settings → Connectors → Add custom connector, URL `https://embody-mcp.lambdatest.com/mcp` |
+| Gemini CLI | `~/.gemini/settings.json`: `{"mcpServers": {"embody": {"httpUrl": "https://embody-mcp.lambdatest.com/mcp"}}}` |
 | Any other client | `{"mcpServers": {"embody": {"command": "npx", "args": ["-y", "mcp-remote@latest", "https://embody-mcp.lambdatest.com/mcp"]}}}` |
+| A client with no browser sign-in, or no account | `{"mcpServers": {"embody": {"command": "npx", "args": ["-y", "@testmuai/embody", "mcp"]}}}`: signs in with `LT_USERNAME` / `LT_ACCESS_KEY`, or starts the [free trial](docs/free-trial.md) |
 
 Sign-in is OAuth with your TestMu AI account, in the browser. For CI, send `Authorization: Basic base64(username:access_key)` from secrets; see [AGENTS.md](AGENTS.md#1-connect).
 
@@ -86,7 +96,9 @@ Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on mac
 
 ### Install the skills
 
-Run this from your project to install both skills for agents that read `.agents/skills`. For Claude Code, change the destination to `.claude/skills` or `~/.claude/skills`. The command replaces matching files.
+`npx @testmuai/embody --no-mcp` installs or updates both skills for Claude Code (`~/.claude/skills`) and for Codex CLI and Gemini CLI (`~/.agents/skills`); `npx @testmuai/embody uninstall --no-mcp` removes them. `npx skills add LambdaTest/embody` also works.
+
+Or, without Node, run this from your project to install both skills for agents that read `.agents/skills`. For Claude Code, change the destination to `.claude/skills` or `~/.claude/skills`. The command replaces matching files.
 
 ```bash
 mkdir -p .agents/skills && curl -fsSL https://codeload.github.com/LambdaTest/embody/tar.gz/main | tar -xz -C .agents/skills --strip-components=3 embody-main/.agents/skills/embody embody-main/.agents/skills/embody-browser

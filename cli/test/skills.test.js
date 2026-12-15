@@ -6,9 +6,11 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-const cli = fileURLToPath(new URL("../cli.js", import.meta.url));
+const cli = fileURLToPath(new URL("../bin/embody.js", import.meta.url));
+// No client CLIs on PATH, so these tests touch only the skills under the fake home.
+const noClis = mkdtempSync(join(tmpdir(), "embody-path-"));
 const run = (home, ...args) => {
-  const r = spawnSync(process.execPath, [cli, ...args], { env: { ...process.env, EMBODY_SKILL_HOME: home }, encoding: "utf8" });
+  const r = spawnSync(process.execPath, [cli, ...args, "--no-mcp"], { env: { ...process.env, EMBODY_HOME: home, PATH: noClis }, encoding: "utf8" });
   return { code: r.status, out: r.stdout + r.stderr };
 };
 const home = (...agents) => {
@@ -33,7 +35,7 @@ test("installs for every present agent, updates its own folders, then removes on
   assert.ok(installed(dir, ".claude"));
   assert.ok(installed(dir, ".agents"));
   assert.ok(!existsSync(join(dir, ".gemini/skills")));
-  assert.match(readFileSync(join(dir, ".claude/skills/embody/.embody-skill"), "utf8"), /@testmuai\/embody-skill@/);
+  assert.match(readFileSync(join(dir, ".claude/skills/embody/.embody-skill"), "utf8"), /@testmuai\/embody@/);
 
   writeFileSync(join(dir, ".claude/skills/embody/stale.md"), "old");
   const update = run(dir);
@@ -65,11 +67,11 @@ test("Gemini CLI alone installs into ~/.agents/skills", () => {
   assert.ok(!existsSync(join(dir, ".gemini/skills")));
 });
 
-test("fails when no agent is installed", () => {
+test("skips the skills when no agent is installed", () => {
   const dir = home();
   const { code, out } = run(dir);
-  assert.equal(code, 1);
-  assert.match(out, /No supported agent found/);
+  assert.equal(code, 0);
+  assert.match(out, /skipped skills: no Claude Code, Codex CLI or Gemini CLI found/);
   assert.ok(!existsSync(join(dir, ".claude")));
 });
 
@@ -167,9 +169,9 @@ test("uninstall --force removes an unmarked folder", () => {
 
 test("without bundled skills it asks for npm run bundle", () => {
   const pkg = mkdtempSync(join(tmpdir(), "embody-pkg-"));
-  copyFileSync(cli, join(pkg, "cli.js"));
+  for (const dir of ["bin", "lib"]) cpSync(fileURLToPath(new URL(`../${dir}`, import.meta.url)), join(pkg, dir), { recursive: true });
   copyFileSync(fileURLToPath(new URL("../package.json", import.meta.url)), join(pkg, "package.json"));
-  const r = spawnSync(process.execPath, [join(pkg, "cli.js")], { env: { ...process.env, EMBODY_SKILL_HOME: home(".claude") }, encoding: "utf8" });
+  const r = spawnSync(process.execPath, [join(pkg, "bin/embody.js"), "--no-mcp"], { env: { ...process.env, EMBODY_HOME: home(".claude"), PATH: noClis }, encoding: "utf8" });
   assert.equal(r.status, 1);
   assert.equal(r.stderr.trim(), "The skills are not bundled. Run `npm run bundle` first.");
 });

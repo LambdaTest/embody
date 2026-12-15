@@ -1,4 +1,4 @@
-name: Publish embody-skill
+name: Publish @testmuai/embody
 
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ jobs:
       id-token: write
     defaults:
       run:
-        working-directory: skill-installer
+        working-directory: cli
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
