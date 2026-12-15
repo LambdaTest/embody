@@ -1,6 +1,6 @@
 # Connecting other clients
 
-Every client connects to the same URL as in the skill, `wss://embody-api.lambdatest.com/agent/browser?capabilities=<url-encoded JSON>`, and sends `Authorization: Basic base64(username:access_key)` on the WebSocket request. Build the header from environment variables and never print it.
+Every client connects to the same URL as in the skill, `wss://embody-api.lambdatest.com/agent/browser?capabilities=<url-encoded JSON>`, and sends the same `Authorization` header as the skill: `Bearer <access_token>` from signing in to TestMu Embody, or `Basic base64(username:access_key)` for CI. Build the header from environment variables and never print it.
 
 ## Playwright, Python
 
@@ -20,8 +20,12 @@ from playwright.sync_api import sync_playwright
 
 caps = {}  # optional settings only; the credentials go in the header
 url = f"wss://embody-api.lambdatest.com/agent/browser?capabilities={quote(json.dumps(caps))}"
-key = f'{os.environ["LT_USERNAME"]}:{os.environ["LT_ACCESS_KEY"]}'
-headers = {"Authorization": "Basic " + base64.b64encode(key.encode()).decode()}
+token = os.environ.get("EMBODY_TOKEN")  # OAuth bearer from signing in to embody
+if token:
+    headers = {"Authorization": "Bearer " + token}
+else:  # CI fallback: LT_USERNAME / LT_ACCESS_KEY
+    key = f'{os.environ["LT_USERNAME"]}:{os.environ["LT_ACCESS_KEY"]}'
+    headers = {"Authorization": "Basic " + base64.b64encode(key.encode()).decode()}
 
 with sync_playwright() as p:
     try:

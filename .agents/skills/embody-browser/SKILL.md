@@ -18,7 +18,7 @@ One WebSocket connection gives you a Chrome on Linux that is already running, in
 
 - **Endpoint:** `wss://embody-api.lambdatest.com/agent/browser?capabilities=<url-encoded JSON>`
 - **Availability:** Distinguish a site’s missing page from a failed CDP handshake. A `404` at connect means the browser is not available for this account or region: tell the person and, if the work can use a desktop browser, offer the person an Ubuntu machine lease through `embody` and wait for approval.
-- **Auth:** the same TestMu AI username and access key as TestMu Embody, sent as `Authorization: Basic base64(username:access_key)` on the WebSocket request. `capabilities` holds settings only and may be `{}`, but must be present.
+- **Auth:** the same sign-in as TestMu Embody. Send the OAuth bearer token from signing in (the same token the MCP server uses): `Authorization: Bearer <access_token>`. For CI or a headless run that cannot sign in interactively, send `Authorization: Basic base64(username:access_key)` instead. `capabilities` holds settings only and may be `{}`, but must be present.
 - **Protocol:** plain CDP. There is no session to create first and no API call to end it.
 
 ## Browser or machine?
@@ -37,11 +37,11 @@ A requested device or OS takes precedence over the web task. For Safari on a rea
 
 The two run on one account: the same credentials, the same credits, and one limit on how many sessions run at once. A browser session counts toward that limit like a lease does. With the TestMu Embody MCP server connected, `credits_balance` shows what is left before you start.
 
-## Step 1: Credentials
+## Step 1: Authorize
 
-Read `LT_USERNAME` and `LT_ACCESS_KEY` from the environment. If they are missing, ask the person to set them in their shell or secret store; never ask for the access key in the chat.
+Prefer the OAuth bearer token from signing in to TestMu Embody — the same account and the same token the MCP server uses (see the `embody` skill, or the repo [AGENTS.md](https://github.com/LambdaTest/embody/blob/main/AGENTS.md) "Signing in"). Read it from the environment (`EMBODY_TOKEN`) and send `Authorization: Bearer <access_token>`. For CI or any headless run that cannot do the interactive sign-in, set `LT_USERNAME` and `LT_ACCESS_KEY` and send `Authorization: Basic base64(username:access_key)` instead. Never ask for the token or access key in the chat.
 
-The access key travels in the `Authorization` header, not in the URL. Build the header in memory. Never print it, log it, or put it in a file, a screenshot, an issue or a commit, and never put the credentials in the URL or in `capabilities`.
+The token or access key travels in the `Authorization` header, not in the URL. Build the header in memory. Never print it, log it, or put it in a file, a screenshot, an issue or a commit, and never put the credentials in the URL or in `capabilities`.
 
 Errors and debug output leak it too:
 
@@ -71,19 +71,24 @@ It opens a real browser session, so it uses credits like any other and counts to
 Save as an ES module (`browser.mjs`, or any `.js` file in a project with `"type": "module"`) and run it with `node`:
 
 ```js
-delete process.env.DEBUG; // Playwright debug logs print the request headers, access key included
+delete process.env.DEBUG; // debug logs print the Authorization header
 const { chromium } = await import("playwright-core");
 
-const { LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
-if (!user || !accessKey) throw new Error("Set LT_USERNAME and LT_ACCESS_KEY first.");
-const caps = {}; // optional settings only; the credentials go in the header
+// Prefer the OAuth bearer token from signing in to embody (the same token the MCP server uses).
+// For CI or a run that cannot sign in interactively, fall back to Basic with LT_USERNAME / LT_ACCESS_KEY.
+const { EMBODY_TOKEN: token, LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
+const auth = token ? "Bearer " + token
+  : user && accessKey ? "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64")
+  : null;
+if (!auth) throw new Error("Sign in to embody (token in EMBODY_TOKEN), or set LT_USERNAME and LT_ACCESS_KEY.");
+const caps = {}; // optional settings only; the token goes in the header
 const url = `wss://embody-api.lambdatest.com/agent/browser?capabilities=${encodeURIComponent(JSON.stringify(caps))}`;
-const headers = { Authorization: "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64") };
+const headers = { Authorization: auth };
 
-// Never print the raw connect error: a server can echo the credentials in it.
+// Never print the raw connect error: a server can echo the Authorization header in it.
 const browser = await chromium.connectOverCDP(url, { headers, timeout: 120_000 }).catch((e) => {
   const status = String(e?.message).match(/WebSocket error: \S+ (\d{3})\b/)?.[1]; // the handshake line only, not the body
-  throw new Error(status ? `connect refused: HTTP ${status}` : "connect failed (details withheld: they can contain the access key)");
+  throw new Error(status ? `connect refused: HTTP ${status}` : "connect failed (details withheld: they can contain the token)");
 });
 try {
   const context = browser.contexts()[0] ?? (await browser.newContext());

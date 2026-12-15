@@ -2,9 +2,9 @@
 // Optional smoke test for the TestMu Embody browser: connect, open a page, print its title, close.
 // It opens a real session, so it uses credits like any other. Run it for first setup or troubleshooting only.
 // Usage: node check.mjs [https://page-to-open]
-// Needs playwright-core (npm install playwright-core) and LT_USERNAME / LT_ACCESS_KEY in the environment.
+// Needs playwright-core (npm install playwright-core) and either EMBODY_TOKEN (OAuth bearer from signing in) or LT_USERNAME / LT_ACCESS_KEY in the environment.
 
-// Playwright's debug logging (DEBUG=pw:*) prints the request headers, access key included, before any
+// Playwright's debug logging (DEBUG=pw:*) prints the request headers, the token included, before any
 // error handler runs. Turn it off before the library loads.
 delete process.env.DEBUG;
 const { chromium } = await import("playwright-core").catch(() => {
@@ -12,18 +12,22 @@ const { chromium } = await import("playwright-core").catch(() => {
   process.exit(2);
 });
 
-const { LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
-if (!user || !accessKey) {
-  console.error("Set LT_USERNAME and LT_ACCESS_KEY in the environment.");
+// Prefer the OAuth bearer token from signing in to embody; fall back to Basic for CI.
+const { EMBODY_TOKEN: token, LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
+const auth = token ? "Bearer " + token
+  : user && accessKey ? "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64")
+  : null;
+if (!auth) {
+  console.error("Sign in to embody (token in EMBODY_TOKEN), or set LT_USERNAME and LT_ACCESS_KEY.");
   process.exit(2);
 }
 
 const url = `wss://embody-api.lambdatest.com/agent/browser?capabilities=${encodeURIComponent("{}")}`;
-const headers = { Authorization: "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64") };
+const headers = { Authorization: auth };
 
 const MEANING = {
   400: "a capability was rejected",
-  401: "wrong username or access key",
+  401: "the token or access key is invalid or expired",
   402: "no credits left",
   403: "the account's plan does not include the browser",
   404: "the browser is not available for this account or region",
@@ -38,7 +42,7 @@ function explain(error) {
   const status = text.match(/WebSocket error: \S+ (\d{3})\b/)?.[1];
   if (status) return `HTTP ${status}: ${MEANING[status] ?? "unexpected answer from the service"}`;
   if (/timeout|timed out/i.test(text)) return "timed out waiting for a browser (queued, or a proxy dropped the wait)";
-  return "connection failed; details withheld because they can contain the access key";
+  return "connection failed; details withheld because they can contain the token or access key";
 }
 
 let browser;

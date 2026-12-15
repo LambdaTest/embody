@@ -31,24 +31,29 @@ Choose the smallest setup that can complete the task. This guide works on its ow
 
 Connect directly through the Chrome DevTools Protocol (CDP). This works without MCP. Each WebSocket creates a separate billable browser. Disconnecting destroys the session. A new connection starts fresh.
 
-For Node.js, run `npm install playwright-core` in the project if the client is missing. No local Chrome download is needed. Have the user set `LT_USERNAME` and `LT_ACCESS_KEY` privately. Save the example as `browser.mjs` and run `node browser.mjs` only when a remote session is requested.
+For Node.js, run `npm install playwright-core` in the project if the client is missing. No local Chrome download is needed. Authenticate with the OAuth bearer token from signing in to embody (`EMBODY_TOKEN`); for CI, set `LT_USERNAME` and `LT_ACCESS_KEY` instead. Save the example as `browser.mjs` and run `node browser.mjs` only when a remote session is requested.
 
-The access key goes in the `Authorization` header, never in the URL. Construct the header in memory. Disable debug, verbose and trace output before loading the client. Never print the header, raw errors or response bodies.
+The token or access key goes in the `Authorization` header, never in the URL. Construct the header in memory. Disable debug, verbose and trace output before loading the client. Never print the header, raw errors or response bodies.
 
 ```js
-delete process.env.DEBUG; // Playwright debug logs print the request headers, access key included
+delete process.env.DEBUG; // debug logs print the Authorization header
 const { chromium } = await import("playwright-core");
 
-const { LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
-if (!user || !accessKey) throw new Error("Set LT_USERNAME and LT_ACCESS_KEY first.");
-const caps = {}; // optional settings only; the credentials go in the header
+// Prefer the OAuth bearer token from signing in to embody (the same token the MCP server uses).
+// For CI or a run that cannot sign in interactively, fall back to Basic with LT_USERNAME / LT_ACCESS_KEY.
+const { EMBODY_TOKEN: token, LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
+const auth = token ? "Bearer " + token
+  : user && accessKey ? "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64")
+  : null;
+if (!auth) throw new Error("Sign in to embody (token in EMBODY_TOKEN), or set LT_USERNAME and LT_ACCESS_KEY.");
+const caps = {}; // optional settings only; the token goes in the header
 const url = `wss://embody-api.lambdatest.com/agent/browser?capabilities=${encodeURIComponent(JSON.stringify(caps))}`;
-const headers = { Authorization: "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64") };
+const headers = { Authorization: auth };
 
-// Never print the raw connect error: a server can echo the credentials in it.
+// Never print the raw connect error: a server can echo the Authorization header in it.
 const browser = await chromium.connectOverCDP(url, { headers, timeout: 120_000 }).catch((e) => {
   const status = String(e?.message).match(/WebSocket error: \S+ (\d{3})\b/)?.[1]; // the handshake line only, not the body
-  throw new Error(status ? `connect refused: HTTP ${status}` : "connect failed (details withheld: they can contain the access key)");
+  throw new Error(status ? `connect refused: HTTP ${status}` : "connect failed (details withheld: they can contain the token)");
 });
 try {
   const context = browser.contexts()[0] ?? (await browser.newContext());
