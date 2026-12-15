@@ -209,7 +209,11 @@ A failed call returns `CODE: message` and `Next: <the call to make>`. Do what Ne
 
 When an error keeps coming back and `Next` does not fix it, or the user needs something Embody cannot do, offer `report_issue`.
 
-## 9. Example requests
+## 9. Task skills
+
+Step-by-step procedures for common jobs, in `.claude/skills/` and `.agents/skills/`: `embody-test-app` (test a build against named checks), `embody-repro-bug` (reproduce a bug with device logs and a report), `embody-explore` (walk a flow as a new user and report findings), `embody-ci` (run headless in CI: auth from secrets, labels, always release, a JSON result).
+
+## 10. Example requests
 
 - "Build this iOS app on a Mac and show me the settings screen in the Simulator."
 - "Install this APK on a real Android phone, sign up with a test account, and tell me where it crashes, with the device logs."

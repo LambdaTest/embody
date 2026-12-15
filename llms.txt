@@ -6,6 +6,10 @@
 
 - [AGENTS.md](https://github.com/LambdaTest/embody/blob/main/AGENTS.md): full agent instructions, setup for every client, CI, tools, limits, errors
 - [Agent skill](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody/SKILL.md): the Embody skill
+- [Test an app](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody-test-app/SKILL.md): test a build against named checks, pass or fail with evidence
+- [Reproduce a bug](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody-repro-bug/SKILL.md): reproduce a reported bug with device logs, a recording and a bug report
+- [Explore a flow](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody-explore/SKILL.md): walk an app, a site or a flow as a new user and report findings
+- [Embody in CI](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody-ci/SKILL.md): run Embody headless in CI: auth from secrets, labels, always release, a JSON result
 - [Getting started](https://github.com/LambdaTest/embody/blob/main/docs/guide/getting-started.md): The lease → look → act → verify → release loop, prompts and resources
 - [Choosing a machine](https://github.com/LambdaTest/embody/blob/main/docs/guide/choosing-a-machine.md): Which template to lease for a job, and what each one can do
 - [Look and act](https://github.com/LambdaTest/embody/blob/main/docs/guide/look-and-act.md): Screenshots, refs, screenshot_id, REF_STALE, selectors and coordinates

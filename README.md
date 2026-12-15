@@ -26,7 +26,7 @@ Or paste this into your agent:
 ```text
 Set me up for Embody by TestMu AI.
 1. Add the Embody MCP server, named embody: https://embody-mcp.lambdatest.com/mcp
-2. Install the Embody skill from https://github.com/LambdaTest/embody/tree/main/.claude/skills/embody
+2. Install the Embody skills from https://github.com/LambdaTest/embody/tree/main/.claude/skills (embody, embody-test-app, embody-repro-bug, embody-explore, embody-ci)
 3. Sign me in: tell me the step to authenticate in this client, then wait until I say it is done.
 4. List what my account can lease, start a session on an Android emulator, take a screenshot, and release it.
 ```
@@ -61,19 +61,29 @@ Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on mac
 | | |
 |---|---|
 | [AGENTS.md](AGENTS.md) | Full instructions for agents: every client's setup, CI, tools, limits, errors |
-| [Agent skill](.claude/skills/embody/SKILL.md) | The Embody skill for Claude Code (mirrored in [`.agents/skills`](.agents/skills/embody/SKILL.md) for other agents) |
+| [Agent skills](.claude/skills) | The Embody skill and the task skills (test an app, reproduce a bug, explore, CI) for Claude Code, mirrored in [`.agents/skills`](.agents/skills) for other agents |
 | [docs/guide](docs/guide/README.md) | The server's guide topics: getting started, choosing a machine, look and act, apps, desktop, simulator, real phones, errors, limits, security, credits, plans |
 
-### Install the skill
+### Install the skills
+
+| Skill | For |
+|---|---|
+| [`embody`](.claude/skills/embody/SKILL.md) | connecting, choosing a machine, the lease → look → act → release loop, rules (install this one always) |
+| [`embody-test-app`](.claude/skills/embody-test-app/SKILL.md) | testing a build against named checks, pass or fail with evidence |
+| [`embody-repro-bug`](.claude/skills/embody-repro-bug/SKILL.md) | reproducing a reported bug with device logs, a recording and a bug report |
+| [`embody-explore`](.claude/skills/embody-explore/SKILL.md) | walking an app, a site or a flow as a new user and reporting findings |
+| [`embody-ci`](.claude/skills/embody-ci/SKILL.md) | running Embody in CI or unattended jobs |
 
 Claude Code (this project, or `~/.claude/skills/` for every project):
 
 ```bash
 mkdir -p .claude/skills && cd .claude/skills
-curl -fsSL https://codeload.github.com/LambdaTest/embody/tar.gz/main | tar -xz --strip-components=3 embody-main/.claude/skills/embody
+curl -fsSL https://codeload.github.com/LambdaTest/embody/tar.gz/main | tar -xz --strip-components=3 \
+  embody-main/.claude/skills/embody embody-main/.claude/skills/embody-test-app embody-main/.claude/skills/embody-repro-bug \
+  embody-main/.claude/skills/embody-explore embody-main/.claude/skills/embody-ci
 ```
 
-Other agents (Codex, Cursor, Gemini, Copilot): use [`.agents/skills/embody`](.agents/skills/embody) the same way, or point the agent at [AGENTS.md](AGENTS.md).
+Other agents (Codex, Cursor, Gemini, Copilot): use [`.agents/skills`](.agents/skills) the same way (`--strip-components=3 embody-main/.agents/skills/embody …`), or point the agent at [AGENTS.md](AGENTS.md).
 
 ## Report a bug or ask for a feature
 

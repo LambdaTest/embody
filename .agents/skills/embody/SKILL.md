@@ -35,6 +35,17 @@ The server describes itself. What it tells you at run time wins over this file: 
 
 The `references/` folder next to this file holds the server's guide topics as of this skill's version (`references/getting-started.md`, `references/errors.md`, …). The live `guide {topic}` answer wins where they differ.
 
+## Task skills
+
+For common jobs, these skills (next to this one) give the full procedure. Use them when they are installed:
+
+| Skill | When |
+|---|---|
+| `embody-test-app` | test a build against named checks, report pass or fail with evidence |
+| `embody-repro-bug` | reproduce a reported bug, capture device logs, recording and a bug report |
+| `embody-explore` | walk an app, a site or a flow as a new user, report what is broken or confusing |
+| `embody-ci` | run Embody headless in CI or an unattended job: auth from secrets, labels, always release, a JSON result |
+
 ## What you can do with it
 
 - **Develop and see it run.** Build on a macOS VM (Xcode, the iOS Simulator) or install a build on a real phone, then look at it, use it and fix what you see.
