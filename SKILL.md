@@ -29,7 +29,7 @@ Choose the smallest setup that can complete the task. This guide works on its ow
 
 ## Cloud Chrome
 
-Connect directly through the Chrome DevTools Protocol (CDP). This works without MCP. Each WebSocket creates a separate billable browser. Disconnecting destroys the session. A new connection starts fresh.
+Connect directly through the Chrome DevTools Protocol (CDP). With the TestMu Embody MCP server connected, call `browser_endpoint {os?}` to get the `endpoint` and `headers` directly — `os` is `ubuntu` (default), `macos-tahoe` or `macos-sequoia`, and the `Authorization` header is filled with your sign-in token (call it again for a fresh one). Without MCP, build them as below. Each WebSocket creates a separate billable browser. Disconnecting destroys the session. A new connection starts fresh.
 
 For Node.js, run `npm install playwright-core` in the project if the client is missing. No local Chrome download is needed. Authenticate with the OAuth bearer token from signing in to embody (`EMBODY_TOKEN`); for CI, set `LT_USERNAME` and `LT_ACCESS_KEY` instead. Save the example as `browser.mjs` and run `node browser.mjs` only when a remote session is requested.
 

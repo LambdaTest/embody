@@ -8,7 +8,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "1.4"
+  version: "1.5"
   updated: "2026-12-15"
 ---
 
@@ -16,6 +16,7 @@ metadata:
 
 One WebSocket connection gives you a Chrome on Linux that is already running, in an isolated, single-use environment. Use a client that opens a single CDP connection. Each additional connection starts another billable browser. Closing the connection ends the session and the browser is deleted; nothing carries over to the next one.
 
+- **From MCP:** with the TestMu Embody MCP server connected, `browser_endpoint {os?}` returns the `endpoint` and `headers` ready to connect with — no lease, your sign-in token already in the `Authorization` header (or Basic for CI). `os` is `ubuntu` (default), `macos-tahoe` or `macos-sequoia`; call it again for a fresh token. The rest of this skill is the manual path for when MCP is not connected.
 - **Endpoint:** `wss://embody-api.lambdatest.com/agent/browser?capabilities=<url-encoded JSON>`
 - **Availability:** Distinguish a site’s missing page from a failed CDP handshake. A `404` at connect means the browser is not available for this account or region: tell the person and, if the work can use a desktop browser, offer the person an Ubuntu machine lease through `embody` and wait for approval.
 - **Auth:** the same sign-in as TestMu Embody. Send the OAuth bearer token from signing in (the same token the MCP server uses): `Authorization: Bearer <access_token>`. For CI or a headless run that cannot sign in interactively, send `Authorization: Basic base64(username:access_key)` instead. `capabilities` holds settings only and may be `{}`, but must be present.

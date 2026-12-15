@@ -24,6 +24,8 @@ Both use the account’s credits and concurrency limit. Start only the sessions 
 
 ## Cloud Chrome over CDP
 
+With the TestMu Embody MCP server connected, call `browser_endpoint {os?}` to get a cloud Chrome's CDP `endpoint` and the `headers` to connect with — no lease needed, your sign-in token already in the `Authorization` header (or Basic for CI). `os` is `ubuntu` (default), `macos-tahoe` or `macos-sequoia`; the token expires with your sign-in, so call it again for a fresh one. Without MCP, build the endpoint and header yourself:
+
 1. Use the installed `embody-browser` skill or the browser link above for the runnable example. This workflow needs no MCP setup. Authenticate with the OAuth bearer token from signing in (§1 Connect), read from `EMBODY_TOKEN`; for CI, use `LT_USERNAME` and `LT_ACCESS_KEY` instead. Disable debug and trace logging before loading the client.
 2. Connect to `wss://embody-api.lambdatest.com/agent/browser?capabilities=%7B%7D` and send `Authorization: Bearer <access_token>` (or `Basic base64(username:access_key)` for CI) on the WebSocket request. `capabilities` is URL-encoded JSON of optional settings and must be present, even as `{}`. Construct the header in memory. Never print it or raw connection errors. Report only the HTTP status and a fixed explanation.
 3. Connect once with Playwright’s `chromium.connectOverCDP` or Puppeteer’s `connect`. Each socket creates a separate browser. Check the result on the page. Get approval for sign-ins and purchases, including after a disconnect.
