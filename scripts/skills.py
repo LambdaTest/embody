@@ -21,6 +21,18 @@ for target in re.findall(r"https://raw.githubusercontent\.com/LambdaTest/embody/
     if not (root / target).is_file():
         errors.append(f"Missing global skill reference {target}")
 
+def connect_example(markdown):
+    blocks = re.findall(r"^```js\n(.*?)^```$", markdown, re.MULTILINE | re.DOTALL)
+    examples = [block for block in blocks if "chromium.connectOverCDP(" in block]
+    if len(examples) != 1:
+        raise SystemExit("Expected one Playwright connect example in each browser guide")
+    return examples[0]
+
+
+browser = (source / "embody-browser/SKILL.md").read_text(encoding="utf-8")
+if connect_example(guide) != connect_example(browser):
+    errors.append("Playwright connect examples differ in SKILL.md and .agents/skills/embody-browser/SKILL.md")
+
 canonical = files(source)
 if not canonical:
     raise SystemExit("Missing source skills")
