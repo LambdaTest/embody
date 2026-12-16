@@ -282,7 +282,7 @@ Machines:
 Browser:
 
 - "Run our Playwright smoke tests on cloud Chrome and tell me what failed."
-- "Open our pricing page as a visitor from Germany and compare it with the US page."
+- "Open our pricing page as a visitor from the UK and compare it with the US page."
 - "My app runs on localhost:3000 and my tunnel `dev` is running. Check the login page in cloud Chrome."
 - "Open the pricing pages of these 5 competitors and put every plan and price in a table."
 

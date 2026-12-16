@@ -11,6 +11,8 @@ What agents do with TestMu Embody, with a prompt to try for each. There are two 
 
 Both kinds run on one account: the same credentials, the same credits and one limit on how many sessions run at once.
 
+Prompts that run many sessions at once (30 URLs five at a time, 4 phones together, 50 or 100 evaluation runs) need a plan with that many parallel sessions; on a plan with fewer, extra connections are refused or wait. Lower the number to fit the plan, or run them one after another.
+
 ## Using both
 
 Some checks span a device and the web, for example an order placed in the Android app and its record in the web admin.

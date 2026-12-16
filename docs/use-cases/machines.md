@@ -63,7 +63,7 @@ The agent walks the app like a user: `look`, `act` and `wait_for`, with a screen
 | Use case | Machine | Try this prompt |
 |---|---|---|
 | Do a task inside an app | real phone or emulator | "Open our app on an Android phone, create a test account and turn on notifications." |
-| Capture store screenshots in every language | `ios-simulator`, `android-emulator` | "Take the 5 App Store screenshots of our app in English, German and Japanese." |
+| Capture store screenshots | `ios-simulator`, `android-emulator` | "Take the 5 App Store screenshots of our app on the iOS Simulator and give me the files." |
 | Evaluate an agent | `android-emulator` | "Run our shopping agent through these 100 tasks, one fresh emulator each, and report the success rate." |
 | Record a demo or a proof video | any machine | "Record a video of the new onboarding flow on the iOS Simulator and give me the link." |
 | Watch or record a browser session | `ubuntu` | "Open our web app in the browser on a Linux desktop, record the sign-up flow and send me the video." |
@@ -71,6 +71,7 @@ The agent walks the app like a user: `look`, `act` and `wait_for`, with a screen
 What the agent does:
 
 - **Recording:** `record {action: "start"}`, then `{action: "stop"}`, up to an hour; stop answers with the MP4's link, which still works after release.
+- **Screenshot files:** a full-size screenshot is often bigger than the 256 KB a `file_transfer` pull returns inline, so the agent pulls it in parts: on macOS `pull {remote_path, offset, length}` until `next_offset` runs out, on the emulator `split -b 262144` with `exec` and a pull per part ([desktop](../guide/desktop.md)).
 - **Watching live:** when a lease answer has a `viewer_url`, the agent shares it; it is a view-only link to the session.
 - **A browser you can watch:** cloud Chrome over CDP can't be watched or recorded, so the agent leases `ubuntu` and uses the desktop's browser instead.
 
