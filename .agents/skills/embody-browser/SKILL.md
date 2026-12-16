@@ -8,8 +8,8 @@ description: >
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "1.5"
-  updated: "2026-12-15"
+  version: "1.6"
+  updated: "2026-12-16"
 ---
 
 # TestMu Embody browser
@@ -116,7 +116,24 @@ Read [browser capabilities](references/capabilities.md) when setting a window si
 
 One connection is one browser. A second WebSocket, such as the one an agent framework opens for a separate [domain guard](references/clients.md), starts a separate billable browser, so the guard cannot enforce domain restrictions on your session.
 
-For parallel work, open one connection per task and close each. Do not try to reconnect to a session after its connection drops: it is gone. Start a new one and reopen the pages you need; signing in again needs the person's approval again (see Rules).
+For parallel work, open one connection per task and close each; for many at the same moment, see [Opening many browsers at once](#opening-many-browsers-at-once). Do not try to reconnect to a session after its connection drops: it is gone. Start a new one and reopen the pages you need; signing in again needs the person's approval again (see Rules).
+
+## Opening many browsers at once
+
+- **One browser, several contexts, when the work allows it.** Tasks that do not each need their own browser can share one connection: give each a `browser.newContext()`. Contexts keep cookies and storage apart, and you pay for one session.
+- **Many browsers: spread them over worker processes.** A Node.js process does the TLS handshake of every connection on its one main thread, so about 20 connections started at the same instant wait 150 to 200 ms on each other, longer on a small 2-vCPU machine. Split over 4 processes, the same 20 reach the service within about 20 ms. The Playwright test runner's workers already do this.
+- **From one process, stagger the starts** by about 10 ms, and stay within your plan's parallel sessions: a connection over that limit is refused (429) or waits in the queue.
+
+With `browser` connected as in Step 3:
+
+```js
+await Promise.all(urls.map(async (url) => {
+  const context = await browser.newContext(); // own cookies and storage, same session
+  const page = await context.newPage();
+  await page.goto(url);
+  await context.close();
+}));
+```
 
 ## What it costs and how long it lasts
 
