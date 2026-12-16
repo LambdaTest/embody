@@ -179,3 +179,17 @@ test("without bundled skills it asks for npm run bundle", () => {
 test("an unknown command fails", () => {
   assert.equal(run(home(), "nope").code, 1);
 });
+
+test("embody-skill installs and removes the skills, and never touches MCP clients", () => {
+  const dir = home(".claude", ".cursor");
+  const skill = fileURLToPath(new URL("../bin/embody-skill.js", import.meta.url));
+  const runSkill = (...args) =>
+    spawnSync(process.execPath, [skill, ...args], { env: { ...process.env, EMBODY_HOME: dir, PATH: noClis }, encoding: "utf8" });
+  const install = runSkill();
+  assert.equal(install.status, 0, install.stdout + install.stderr);
+  assert.ok(installed(dir, ".claude"));
+  assert.ok(!existsSync(join(dir, ".cursor/mcp.json")), "no MCP entry written");
+  assert.doesNotMatch(install.stdout, /MCP server/);
+  assert.equal(runSkill("uninstall").status, 0);
+  assert.ok(!existsSync(join(dir, ".claude/skills/embody")));
+});

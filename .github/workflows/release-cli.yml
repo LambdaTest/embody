@@ -1,7 +1,7 @@
 name: Release @testmuai/embody
 
 # Every push to main that changes the package or the skills it bundles publishes a new version to npm, with
-# provenance, and tags it cli-v<version>. The version is the next patch after the one on npm, unless cli/package.json
+# provenance, as @testmuai/embody and again as @testmuai/embody-skill (skills only), and tags it cli-v<version>. The version is the next patch after the one on npm, unless cli/package.json
 # already holds a higher one (raise it there for a minor or major release). Started by hand, it takes a bump or an
 # exact version. Guide-page syncs from agent-infra-mcp land in .agents/skills, so they ship here too.
 on:
@@ -60,6 +60,15 @@ jobs:
       - run: npm version "${{ steps.version.outputs.next }}" --no-git-tag-version --allow-same-version
       - name: Publish to npm
         run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # The same build again as @testmuai/embody-skill (skills only): its command defaults to --no-mcp.
+      - name: Publish @testmuai/embody-skill
+        run: |
+          npm pkg set name=@testmuai/embody-skill description="Installs the TestMu Embody skills (embody, embody-browser) for Claude Code, Codex CLI and Gemini CLI. For the MCP server too, use npx @testmuai/embody."
+          npm pkg delete bin.embody mcpName
+          npm pkg set bin.embody-skill=bin/embody-skill.js
+          npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Tag the release

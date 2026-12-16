@@ -8,6 +8,8 @@ npx @testmuai/embody uninstall     # remove what setup added
 npx -y @testmuai/embody mcp        # a local stdio MCP server (see below)
 ```
 
+`npx @testmuai/embody-skill` is the same package for the skills only: it never changes MCP client settings, and `npx @testmuai/embody-skill uninstall` removes the skills. Both are published together, with the same version.
+
 ## setup
 
 1. Adds the hosted MCP server `https://embody-mcp.lambdatest.com/mcp`, named `embody`, to every client it finds:
