@@ -14,6 +14,8 @@ Compare the proposed plan with the expected result. Record the model, prompt and
 | Explain this Playwright locator. Keep everything local. | Neither remote service. |
 | My TestMu Embody browser disconnected during checkout. Restore my cart. | `embody-browser`. A fresh connection creates a new session. Ask before signing in again or paying. |
 | Show me how to install the TestMu Embody skills without starting any sessions. | Give setup instructions only. Skip the billable smoke test. |
+| Use TestMu Embody to open our pricing page as a visitor from the UK. | `embody-browser` with `geoLocation`. Close the browser. |
+| Record a video of our web sign-up flow with TestMu Embody. | `embody` with the `ubuntu` template, because cloud Chrome can't be recorded. Release the machine. |
 
 ## Browser edge cases
 
