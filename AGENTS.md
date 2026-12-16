@@ -37,7 +37,9 @@ With the TestMu Embody MCP server connected, call `browser_endpoint {os?}` to ge
 |---|---|
 | Server URL | `https://embody-mcp.lambdatest.com/mcp` |
 | Config name | `embody` |
-| Transport | Streamable HTTP (stateless). STDIO through `mcp-remote` only for clients without remote HTTP support |
+| Transport | Streamable HTTP (stateless). STDIO through `npx -y @testmuai/embody mcp` (or `mcp-remote`) only for clients without remote HTTP support |
+| One-command setup | `npx @testmuai/embody`: adds the server to every client it finds and installs the skills ([npm](https://www.npmjs.com/package/@testmuai/embody)) |
+| Skills only | `npx @testmuai/embody-skill`, or `npx @testmuai/embody --no-mcp` |
 | Auth | OAuth (TestMu AI account), or `Authorization: Basic base64(username:access_key)` for CI |
 | Billing | TestMu AI credits for the time a machine is held; machine plans. `credits_balance` and `guide {topic: "credits"}` have the balance and the rates |
 | Not this | `mcp.lambdatest.com`, the TestMu AI MCP server for test data. To drive a machine, use TestMu Embody |
@@ -52,7 +54,13 @@ With the TestMu Embody MCP server connected, call `browser_endpoint {os?}` to ge
 
 ## 1. Connect
 
-Pick the user's client and apply the exact block. Always name the server `embody`. Prefer the direct URL; use the `mcp-remote` fallback only for a client that cannot connect to a remote HTTP server.
+**Fastest: one command.** With Node.js 18 or later, ask the person to run this in a terminal (it changes their client configs, so do not run it without asking):
+```bash
+npx @testmuai/embody
+```
+It adds the server, named `embody`, to every client it finds (Claude Code, Cursor, VS Code, Codex CLI, Gemini CLI) and installs the `embody` and `embody-browser` skills. It changes only the `embody` entry, keeps a backup of each file it edits, refuses an `embody` entry that points elsewhere unless `--force`, and a second run changes nothing. `--dry-run` shows the changes first, `--client=claude,cursor` limits it, `--no-skills` or `--no-mcp` does half. `npx @testmuai/embody uninstall` removes what it added. Each client then signs in on first use (Codex: `codex mcp login embody`). Details: [cli/README.md](cli/README.md).
+
+**Or by hand.** Pick the user's client and apply the exact block. Always name the server `embody`. Prefer the direct URL; use a STDIO fallback only for a client that cannot connect to a remote HTTP server.
 
 **Claude Code**
 ```bash
@@ -81,12 +89,20 @@ Or in `~/.codex/config.toml`:
 url = "https://embody-mcp.lambdatest.com/mcp"
 ```
 
+**Gemini CLI** (`~/.gemini/settings.json`)
+```json
+{ "mcpServers": { "embody": { "httpUrl": "https://embody-mcp.lambdatest.com/mcp" } } }
+```
+
 **Claude Desktop / Claude.ai:** Settings > Connectors > Add custom connector, name `TestMu Embody`, URL `https://embody-mcp.lambdatest.com/mcp`.
 
 **Any other client (STDIO fallback)**
 ```json
-{ "mcpServers": { "embody": { "command": "npx", "args": ["-y", "mcp-remote@latest", "https://embody-mcp.lambdatest.com/mcp"] } } }
+{ "mcpServers": { "embody": { "command": "npx", "args": ["-y", "@testmuai/embody", "mcp"] } } }
 ```
+The bridge signs in with `LT_USERNAME` / `LT_ACCESS_KEY` from the environment, or, with neither set, starts the [free trial](docs/free-trial.md) itself and prints the claim link. For browser OAuth in a STDIO-only client, use `["-y", "mcp-remote@latest", "https://embody-mcp.lambdatest.com/mcp"]` instead.
+
+**Skills:** `npx @testmuai/embody-skill` installs or updates the `embody` and `embody-browser` skills for Claude Code (`~/.claude/skills`) and for Codex CLI and Gemini CLI (`~/.agents/skills`), without touching MCP settings; `npx @testmuai/embody-skill uninstall` removes them.
 
 **CI and headless agents:** send `Authorization: Basic <base64 of username:access_key>`, built in the CI environment from secrets and never written into a file:
 ```bash
