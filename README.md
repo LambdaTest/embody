@@ -1,10 +1,25 @@
 # TestMu Embody
 
+![TestMu Embody: real machines for AI agents. Lease an iPhone, Android, Mac, Linux machine or browser through one MCP server. Wiped after every lease.](docs/images/embody-banner.png)
+
+[![LambdaTest/embody MCP server](https://glama.ai/mcp/servers/LambdaTest/embody/badges/score.svg)](https://glama.ai/mcp/servers/LambdaTest/embody)
+
 **Give your AI agent its own machine or browser: a real iPhone, a real Android phone, an Android emulator, the iOS Simulator on a macOS VM, a Linux desktop, or a cloud Chrome browser. The agent sees the screen, taps, types, clicks, runs commands, installs builds and reads device logs, like a person would, then releases the machine or closes the browser, and it is wiped for the next user.**
+
+![TestMu Embody dashboard, Live view: every session your agents run on one screen, with its machine, status, time and credits, and the live screen of each one.](docs/images/embody-live.gif)
+
+**Every agent, live.** Each session your agents run, on one screen, in the [TestMu Embody dashboard](https://embody.lambdatest.com).
 
 For machines, TestMu Embody provides a hosted [Model Context Protocol](https://modelcontextprotocol.io) server. It works with Claude Code, Cursor, VS Code / GitHub Copilot, Codex, Claude Desktop and any MCP client that speaks Streamable HTTP.
 
 For web-only work, the [browser skill](.agents/skills/embody-browser/SKILL.md) connects Playwright or Puppeteer directly to cloud Chrome over CDP. It works independently of the MCP server. Browser sessions and machine leases share credits and a concurrency limit.
+
+| Get it | |
+|---|---|
+| npm | [`@testmuai/embody`](https://www.npmjs.com/package/@testmuai/embody): `npx @testmuai/embody` adds the MCP server to your AI clients and installs the skills |
+| Skills | `embody` (machines) and `embody-browser` (cloud Chrome): `npx @testmuai/embody --no-mcp`, or `npx skills add LambdaTest/embody` ([more ways](#install-the-skills)) |
+| Marketplace | [TestMu Embody on the TestMu AI marketplace](https://www.testmuai.com/marketplace/embody/) |
+| MCP Registry | `com.testmuai/embody`, hosted at `https://embody-mcp.lambdatest.com/mcp` |
 
 ## Start with one prompt
 
@@ -25,6 +40,14 @@ Not sure what to ask? See the [use cases](docs/use-cases/README.md): machines an
 
 ## Connect to machines through MCP
 
+One command adds the server to Claude Code, Cursor, VS Code, Codex CLI and Gemini CLI, whichever you have, and installs the skills ([npm](https://www.npmjs.com/package/@testmuai/embody), [details](cli/README.md)):
+
+```bash
+npx @testmuai/embody
+```
+
+Or add it by hand:
+
 | Client | Add the server |
 |---|---|
 | Claude Code | `claude mcp add --transport http embody https://embody-mcp.lambdatest.com/mcp`, then `/mcp` → embody → Authenticate |
@@ -32,7 +55,9 @@ Not sure what to ask? See the [use cases](docs/use-cases/README.md): machines an
 | VS Code / Copilot | `.vscode/mcp.json`: `{"servers": {"embody": {"type": "http", "url": "https://embody-mcp.lambdatest.com/mcp"}}}` |
 | Codex CLI | `codex mcp add embody --url https://embody-mcp.lambdatest.com/mcp`, then `codex mcp login embody` |
 | Claude Desktop / Claude.ai | Settings → Connectors → Add custom connector, URL `https://embody-mcp.lambdatest.com/mcp` |
+| Gemini CLI | `~/.gemini/settings.json`: `{"mcpServers": {"embody": {"httpUrl": "https://embody-mcp.lambdatest.com/mcp"}}}` |
 | Any other client | `{"mcpServers": {"embody": {"command": "npx", "args": ["-y", "mcp-remote@latest", "https://embody-mcp.lambdatest.com/mcp"]}}}` |
+| A client with no browser sign-in, or no account | `{"mcpServers": {"embody": {"command": "npx", "args": ["-y", "@testmuai/embody", "mcp"]}}}`: signs in with `LT_USERNAME` / `LT_ACCESS_KEY`, or starts the [free trial](docs/free-trial.md) |
 
 Sign-in is OAuth with your TestMu AI account, in the browser. For CI, send `Authorization: Basic base64(username:access_key)` from secrets; see [AGENTS.md](AGENTS.md#1-connect).
 
@@ -89,7 +114,9 @@ Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on mac
 
 ### Install the skills
 
-Run this from your project to install both skills for agents that read `.agents/skills`. For Claude Code, change the destination to `.claude/skills` or `~/.claude/skills`. The command replaces matching files.
+[`npx @testmuai/embody --no-mcp`](https://www.npmjs.com/package/@testmuai/embody) installs or updates both skills for Claude Code (`~/.claude/skills`) and for Codex CLI and Gemini CLI (`~/.agents/skills`); `npx @testmuai/embody uninstall --no-mcp` removes them. `npx skills add LambdaTest/embody` also works.
+
+Or, without Node, run this from your project to install both skills for agents that read `.agents/skills`. For Claude Code, change the destination to `.claude/skills` or `~/.claude/skills`. The command replaces matching files.
 
 ```bash
 mkdir -p .agents/skills && curl -fsSL https://codeload.github.com/LambdaTest/embody/tar.gz/main | tar -xz -C .agents/skills --strip-components=3 embody-main/.agents/skills/embody embody-main/.agents/skills/embody-browser
