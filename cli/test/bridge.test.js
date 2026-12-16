@@ -26,7 +26,7 @@ async function fakeMcp({ accept }) {
   const seen = [];
   const { server, url } = await listen(async (request, response) => {
     const message = request.method === "POST" ? await body(request) : undefined;
-    seen.push({ method: request.method, auth: request.headers.authorization, session: request.headers["mcp-session-id"], protocol: request.headers["mcp-protocol-version"], message });
+    seen.push({ method: request.method, ua: request.headers["user-agent"], auth: request.headers.authorization, session: request.headers["mcp-session-id"], protocol: request.headers["mcp-protocol-version"], message });
     if (!accept(request.headers.authorization)) {
       response.writeHead(401, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: "Authentication required" } }));
       return;
@@ -101,6 +101,8 @@ test("forwards with Basic auth from LT_USERNAME / LT_ACCESS_KEY, keeps the sessi
   assert.equal(posts[2].protocol, "2025-06-18");
   assert.ok(mcp.seen.some((s) => s.method === "DELETE" && s.session === "s-1"));
   assert.ok(!result.err.includes("key"), "the access key is never logged");
+  assert.match(posts[0].ua, /^t\/1 testmuai-embody\/\d+\.\d+\.\d+$/, "the real client comes first in the User-Agent");
+  assert.ok(posts.every((s) => s.ua === posts[0].ua));
 });
 
 test("with no keys it starts the free trial, keeps the token private, and reuses it", async () => {

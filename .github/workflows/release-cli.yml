@@ -1,0 +1,79 @@
+name: Release @testmuai/embody
+
+# Every push to main that changes the package or the skills it bundles publishes a new version to npm, with
+# provenance, as @testmuai/embody and again as @testmuai/embody-skill (skills only), and tags it cli-v<version>. The version is the next patch after the one on npm, unless cli/package.json
+# already holds a higher one (raise it there for a minor or major release). Started by hand, it takes a bump or an
+# exact version. Guide-page syncs from agent-infra-mcp land in .agents/skills, so they ship here too.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cli/**"
+      - ".agents/skills/**"
+      - ".github/workflows/release-cli.yml"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "patch, minor or major (ignored when version is set)"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      version:
+        description: "Exact version to publish (optional)"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-cli
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'LambdaTest/embody'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          registry-url: "https://registry.npmjs.org"
+      - run: npm test
+      - name: Pick the version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump || 'patch' }}
+          EXACT: ${{ inputs.version }}
+        run: |
+          published="$(npm view @testmuai/embody version 2>/dev/null || echo 0.0.0)"
+          next="$(node scripts/next-version.mjs "$published" "$(node -p "require('./package.json').version")" "$BUMP" "$EXACT")"
+          echo "npm has $published; publishing $next"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+      - run: npm version "${{ steps.version.outputs.next }}" --no-git-tag-version --allow-same-version
+      - name: Publish to npm
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # The same build again as @testmuai/embody-skill (skills only): its command defaults to --no-mcp.
+      - name: Publish @testmuai/embody-skill
+        run: |
+          npm pkg set name=@testmuai/embody-skill description="Installs the TestMu Embody skills (embody, embody-browser) for Claude Code, Codex CLI and Gemini CLI. For the MCP server too, use npx @testmuai/embody."
+          npm pkg delete bin.embody mcpName
+          npm pkg set bin.embody-skill=bin/embody-skill.js
+          npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Tag the release
+        env:
+          TAG: cli-v${{ steps.version.outputs.next }}
+        run: |
+          git tag "$TAG" "$GITHUB_SHA"
+          git push origin "$TAG"

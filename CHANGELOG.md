@@ -4,6 +4,8 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 ## Unreleased
 
+- `@testmuai/embody` releases itself: every change to `cli/` or the skills on `main` publishes the next npm version (release workflow), and the MCP Registry entry points at the latest one. The bridge now names the real MCP client in its User-Agent.
+
 - `npx @testmuai/embody` ([`cli/`](cli/README.md)): adds the MCP server to Claude Code, Cursor, VS Code, Codex CLI and Gemini CLI and installs both skills; `npx @testmuai/embody mcp` is a local stdio bridge that signs in with `LT_USERNAME` / `LT_ACCESS_KEY` or starts the free trial. A manual publish workflow. The root `SKILL.md` is marked `internal`, so `npx skills add LambdaTest/embody` lists the `embody` and `embody-browser` skills.
 
 - The [root skill](SKILL.md) brings cloud Chrome and machine leases together in a single prompt.

@@ -8,6 +8,8 @@ npx @testmuai/embody uninstall     # remove what setup added
 npx -y @testmuai/embody mcp        # a local stdio MCP server (see below)
 ```
 
+`npx @testmuai/embody-skill` is the same package for the skills only: it never changes MCP client settings, and `npx @testmuai/embody-skill uninstall` removes the skills. Both are published together, with the same version.
+
 ## setup
 
 1. Adds the hosted MCP server `https://embody-mcp.lambdatest.com/mcp`, named `embody`, to every client it finds:
@@ -39,5 +41,9 @@ Options: `--client=claude,cursor,vscode,codex,gemini` (only these), `--no-skills
 ```json
 { "mcpServers": { "embody": { "command": "npx", "args": ["-y", "@testmuai/embody", "mcp"] } } }
 ```
+
+## Releases
+
+Every push to `main` that changes `cli/` or the bundled skills (`.agents/skills`) publishes the next patch version to npm with provenance and tags it `cli-v<version>` ([release workflow](../.github/workflows/release-cli.yml)). For a minor or major release, raise `version` in `cli/package.json`, or run the workflow by hand with a bump or an exact version. The skills' guide references are synced from the MCP server after each prod release, so they ship here too.
 
 Requires Node.js 18 or higher. License: Apache-2.0.

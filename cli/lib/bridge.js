@@ -38,6 +38,9 @@ export async function bridge() {
   let session;
   let protocol;
   let token;
+  // The hosted server names the client by the User-Agent's first product token, so the real client goes first.
+  let userAgent = `testmuai-embody/${VERSION}`;
+  const token_ = (s) => String(s ?? "").replace(/[^\w.@+-]+/g, "-").slice(0, 64);
 
   const authorization = async (renew) => {
     if (keys) return `Basic ${Buffer.from(`${process.env.LT_USERNAME}:${process.env.LT_ACCESS_KEY}`).toString("base64")}`;
@@ -51,7 +54,7 @@ export async function bridge() {
       headers: {
         "content-type": "application/json",
         accept: "application/json, text/event-stream",
-        "user-agent": `${PACKAGE}/${VERSION}`,
+        "user-agent": userAgent,
         authorization: auth,
         ...(session && { "mcp-session-id": session }),
         ...(protocol && { "mcp-protocol-version": protocol }),
@@ -60,6 +63,8 @@ export async function bridge() {
     });
 
   const forward = async (payload) => {
+    const client = (Array.isArray(payload) ? payload : [payload]).find((m) => m?.method === "initialize")?.params?.clientInfo;
+    if (client?.name) userAgent = `${token_(client.name)}/${token_(client.version) || "0"} testmuai-embody/${VERSION}`;
     let auth;
     try {
       auth = await authorization(false);

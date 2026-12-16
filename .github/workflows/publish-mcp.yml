@@ -47,6 +47,12 @@ jobs:
           jq --arg v "${GITHUB_REF_NAME#v}" '.version = $v' server.json > server.tmp && mv server.tmp server.json
           jq -r '.name + " " + .version' server.json
 
+      - name: Point the npm package at its latest version
+        run: |
+          latest="$(npm view @testmuai/embody version)"
+          jq --arg v "$latest" '.packages |= map(if .registryType == "npm" and .identifier == "@testmuai/embody" then .version = $v else . end)' server.json > server.tmp && mv server.tmp server.json
+          jq -r '.packages[] | .identifier + " " + .version' server.json
+
       - name: Validate server.json
         run: ./mcp-publisher validate
 
