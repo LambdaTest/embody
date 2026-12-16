@@ -2,7 +2,13 @@
 
 ![TestMu Embody: real machines for AI agents. Lease an iPhone, Android, Mac, Linux machine or browser through one MCP server. Wiped after every lease.](docs/images/embody-banner.png)
 
+[![LambdaTest/embody MCP server](https://glama.ai/mcp/servers/LambdaTest/embody/badges/score.svg)](https://glama.ai/mcp/servers/LambdaTest/embody)
+
 **Give your AI agent its own machine or browser: a real iPhone, a real Android phone, an Android emulator, the iOS Simulator on a macOS VM, a Linux desktop, or a cloud Chrome browser. The agent sees the screen, taps, types, clicks, runs commands, installs builds and reads device logs, like a person would, then releases the machine or closes the browser, and it is wiped for the next user.**
+
+![TestMu Embody dashboard, Live view: every session your agents run on one screen, with its machine, status, time and credits, and the live screen of each one.](docs/images/embody-live.gif)
+
+**Every agent, live.** Each session your agents run, on one screen, in the [TestMu Embody dashboard](https://embody.lambdatest.com).
 
 For machines, TestMu Embody provides a hosted [Model Context Protocol](https://modelcontextprotocol.io) server. It works with Claude Code, Cursor, VS Code / GitHub Copilot, Codex, Claude Desktop and any MCP client that speaks Streamable HTTP.
 
