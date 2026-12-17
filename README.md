@@ -51,6 +51,7 @@ Or add it by hand:
 | Client | Add the server |
 |---|---|
 | Claude Code | `claude mcp add --transport http embody https://embody-mcp.lambdatest.com/mcp`, then `/mcp` → embody → Authenticate |
+| Claude Code plugin (server and skills) | `/plugin install embody --marketplace LambdaTest/embody`, then `/mcp` → embody → Authenticate |
 | Cursor | `.cursor/mcp.json`: `{"mcpServers": {"embody": {"url": "https://embody-mcp.lambdatest.com/mcp"}}}` |
 | VS Code / Copilot | `.vscode/mcp.json`: `{"servers": {"embody": {"type": "http", "url": "https://embody-mcp.lambdatest.com/mcp"}}}` |
 | Codex CLI | `codex mcp add embody --url https://embody-mcp.lambdatest.com/mcp`, then `codex mcp login embody` |
