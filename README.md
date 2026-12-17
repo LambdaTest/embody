@@ -88,6 +88,8 @@ Or sign up (the free plan includes TestMu Embody credits): https://www.testmuai.
 | `macos-…` | macOS VM with Xcode; the Simulator runs inside it | building iOS and macOS apps, Mac tools |
 | `ubuntu` | Linux desktop VM | scripts, CLI tools, browsers on Linux |
 
+Run [Playwright](https://playwright.dev) and [Vitest](https://vitest.dev) jobs on any TestMu Embody machine: your agent starts the machine, runs the suite, reads the results and releases the machine.
+
 Real phones come from a shared pool and can queue until one is free. `lease_get` lists what your account may lease. More in [Choosing a machine](docs/guide/choosing-a-machine.md).
 
 ## The loop
