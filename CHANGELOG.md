@@ -17,6 +17,8 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 - Browser skill (`embody-browser` 1.5): the `browser_endpoint` tool is documented as the way to get a cloud Chrome's CDP WebSocket endpoint and headers to run a test against (`os` `ubuntu`, `macos-tahoe`, `macos-sequoia`). Auth is two paths — the OAuth bearer from `browser_endpoint` (used from the agent's own runtime, verified on prod for ubuntu and macOS), or `Basic` (`LT_USERNAME` / `LT_ACCESS_KEY`) for CI / non-MCP.
 
+- Browser skill (`embody-browser` 1.6): after a 401 with the OAuth bearer, refresh or reauthenticate the MCP connection before calling `browser_endpoint` again (it returns the bearer the connection already holds). The Node and Python examples and `check.mjs` use the bearer in `EMBODY_TOKEN` over Basic when both are set, so a run never lands silently on another account's keys.
+
 ## 2026-12-15
 
 - Free trial with no account, documented for agents: [docs/free-trial.md](docs/free-trial.md), also in the skill as `references/free-trial.md`. The skill, AGENTS.md, README and llms.txt offer it before sign-up.

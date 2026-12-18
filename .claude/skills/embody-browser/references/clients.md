@@ -20,12 +20,13 @@ from playwright.sync_api import sync_playwright
 
 caps = {}  # optional settings only; the credentials go in the header
 url = f"wss://embody-api.lambdatest.com/agent/browser?capabilities={quote(json.dumps(caps))}"
-token = os.environ.get("EMBODY_TOKEN")  # bearer passed in memory from the MCP browser_endpoint tool; else Basic below
-if token:
+user, access_key, token = (os.environ.get(k) for k in ("LT_USERNAME", "LT_ACCESS_KEY", "EMBODY_TOKEN"))
+if token:  # bearer from the MCP browser_endpoint tool; wins over Basic, whose keys may belong to another account
     headers = {"Authorization": "Bearer " + token}
-else:  # CI fallback: LT_USERNAME / LT_ACCESS_KEY
-    key = f'{os.environ["LT_USERNAME"]}:{os.environ["LT_ACCESS_KEY"]}'
-    headers = {"Authorization": "Basic " + base64.b64encode(key.encode()).decode()}
+elif user and access_key:
+    headers = {"Authorization": "Basic " + base64.b64encode(f"{user}:{access_key}".encode()).decode()}
+else:
+    raise SystemExit("Set LT_USERNAME and LT_ACCESS_KEY (Basic), or pass a bearer via EMBODY_TOKEN from browser_endpoint.")
 
 with sync_playwright() as p:
     try:

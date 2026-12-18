@@ -13,10 +13,10 @@ const { chromium } = await import("playwright-core").catch(() => {
   process.exit(2);
 });
 
-// Prefer Basic (LT_USERNAME/LT_ACCESS_KEY) when both are set so a stale EMBODY_TOKEN does not block; otherwise use the bearer an MCP agent passed in via EMBODY_TOKEN (from browser_endpoint, in memory).
+// Bearer in EMBODY_TOKEN (from browser_endpoint) wins over Basic when both are set: explicit sign-in token beats ambient keys that may belong to another account. Stale token fails with 401, not silently on the other account.
 const { EMBODY_TOKEN: token, LT_USERNAME: user, LT_ACCESS_KEY: accessKey } = process.env;
-const auth = user && accessKey ? "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64")
-  : token ? "Bearer " + token
+const auth = token ? "Bearer " + token
+  : user && accessKey ? "Basic " + Buffer.from(`${user}:${accessKey}`).toString("base64")
   : null;
 if (!auth) {
   console.error("Set LT_USERNAME and LT_ACCESS_KEY (Basic), or pass a bearer via EMBODY_TOKEN from browser_endpoint.");
