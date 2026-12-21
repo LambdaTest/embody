@@ -26,7 +26,9 @@ A failed call returns `CODE: message`, then `Next: <the call to make>`, sometime
 | WAIT_TIMEOUT | look to see the screen |
 | UNSUPPORTED_ON_MACHINE | the machine cannot do it; lease_get {lease_id} shows capabilities |
 | NOT_AVAILABLE | not built yet; Next names the exec command or call to use instead |
-| CLAIM_REQUIRED | an unclaimed trial cannot buy credits: show the person the claim link, then sign in as them |
+| CLAIM_REQUIRED | an unclaimed trial cannot buy credits: subscribe_plan with the person's email claims it (or show them the claim link) |
+| EMAIL_REQUIRED | an unclaimed trial pays only for a person: use the email you know for them, or ask them, and repeat the call with email |
+| PLAN_REQUIRED | credits top up a paid TestMu Embody plan: subscribe_plan first (see the plans topic), then buy_credits |
 | CREDITS_NOT_ALLOWED | this user may not buy for the account: ask an account admin, or use the billing page |
 | INSUFFICIENT_CREDITS, BILLING_UNAVAILABLE | see the credits topic |
 | PAYMENT_REFUSED | the payment credential was refused (expired, wrong amount, not issued here): if you sent it before, call credits_balance first; otherwise call buy_credits again for a fresh price. From subscribe_plan: Next says whether a new approval or a fresh quote is needed |

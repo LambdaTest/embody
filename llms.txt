@@ -22,4 +22,4 @@
 - [Limits](https://github.com/LambdaTest/embody/blob/main/docs/guide/limits.md): TTL, idle timeout, extend, waits, sizes and timeouts
 - [Security](https://github.com/LambdaTest/embody/blob/main/docs/guide/security.md): Sensitive values, secrets, acceptable use, what is logged and who can see what
 - [Credits and paying](https://github.com/LambdaTest/embody/blob/main/docs/guide/credits.md): How leases use credits, how to check the balance, and how to buy more with the user's wallet
-- [TestMu Embody plans and billing details](https://github.com/LambdaTest/embody/blob/main/docs/guide/plans.md): Subscribing to an TestMu Embody plan with a recurring payment token, keeping it paid, and adding missing billing details
+- [TestMu Embody plans and billing details](https://github.com/LambdaTest/embody/blob/main/docs/guide/plans.md): Subscribing to a TestMu Embody plan with a recurring payment token, keeping it paid, and adding missing billing details

@@ -15,6 +15,6 @@ These pages are the TestMu Embody server's own guide topics, the same text an ag
 | [Limits](limits.md) | TTL, idle timeout, extend, waits, sizes and timeouts |
 | [Security](security.md) | Sensitive values, secrets, acceptable use, what is logged and who can see what |
 | [Credits and paying](credits.md) | How leases use credits, how to check the balance, and how to buy more with the user's wallet |
-| [TestMu Embody plans and billing details](plans.md) | Subscribing to an TestMu Embody plan with a recurring payment token, keeping it paid, and adding missing billing details |
+| [TestMu Embody plans and billing details](plans.md) | Subscribing to a TestMu Embody plan with a recurring payment token, keeping it paid, and adding missing billing details |
 
 Agents: start with [AGENTS.md](../../AGENTS.md) or the [TestMu Embody skill](../../.claude/skills/embody/SKILL.md).

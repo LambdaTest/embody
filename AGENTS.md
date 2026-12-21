@@ -166,15 +166,16 @@ What each machine can do (also in `capabilities` on every lease):
 | Install apps | Android emulator: `app_upload {url}`; macOS and `ios-simulator`: `exec` `curl -fLo ~/agent-apps/App.zip <https url>`, then `simulator {action: "install", path: "~/agent-apps/App.zip"}` (a zipped .app); real phones: `app_control {action: "install", source: "https://…"}`. `guide {topic: "apps"}` has the exact call for each machine. If an install fails, report the error and stop: do not retry in a loop or lease more phones to get around it |
 | `device_logs` | real Android, real iPhone, Android emulator (from the first second with `device_logs: true` at create; otherwise from the first `device_logs` call) |
 | `rotate` | phones and the Android emulator |
+| `pose` (fold) | an iPhone Duo, real or on the iOS Simulator (`capabilities.fold`) |
 | `lease_metrics` | desktops and the emulator |
 
 ## 3. The loop
 
-1. **Lease.** `lease_create {template, os_version?, device?, name?, device_logs?, app?, ttl_seconds?, idle_timeout_seconds?, idempotency_key}`.
+1. **Lease.** `lease_create {template, os_version?, device?, name?, device_logs?, app?, fold?, ttl_seconds?, idle_timeout_seconds?, idempotency_key}`.
    - `name`: a short name for this session, shown on the dashboard.
    - `device_logs: true`: capture the device's logs from the first second (real phones and the emulator; refused on desktops). Without it, the first `device_logs` call starts the capture mid-lease.
    - `idempotency_key`: any unique string; reuse it on a retry so a lost answer never leases twice.
-   - It waits up to 45 s. If the answer is `queued` or `provisioning`, call `lease_get {lease_id, wait_seconds: 30}` until `ready`. When the answer has a `viewer_url`, share it with the user: it is a view-only link to watch the session live.
+   - It waits up to 45 s. If the answer is `queued` or `provisioning`, call `lease_get {lease_id, wait_seconds: 30}` until `ready`. Once it is ready, show the user its `dashboard_url`: the lease's page on the TestMu Embody dashboard, where they watch it live (screen, activity, recording). `dashboard {lease_id}` returns it again.
 2. **Look.** `look {lease_id}` returns a JPEG, a `screenshot_id`, the image size, and where the machine has one, a numbered UI tree (`@e1`, `@e2`…).
 3. **Act.** `act {lease_id, screenshot_id, steps}` with 1 to 20 steps:
    - target: a ref (`@e3`, needs the `screenshot_id` of the look it came from), a selector (`text=Sign in`, `id=email`, `label=Close`) or `x`,`y` in that screenshot's pixels;
@@ -191,8 +192,9 @@ Machine tools take `lease_id` (not `lease_create`, `lease_get`, `guide` or the c
 | Tool | Use |
 |---|---|
 | `lease_create`, `lease_get`, `lease_extend`, `lease_release` | lease a machine (set `ttl_seconds` for the time the work needs), read or list leases, extend one before `expires_at` (also restarts the idle clock), end it |
+| `dashboard` | the lease's `dashboard_url`, where the user watches it live (screen, activity, recording) |
 | `look`, `act`, `wait_for` | see the screen, act on it, wait for a change |
-| `device_control` | `home`, `back` (Android), `volume_up`, `volume_down` (phones), `open_url` (Simulator), `rotate` portrait or landscape (phones and the emulator). `alert` is not available on any machine: `look` and tap the alert's button. If an action answers `NOT_AVAILABLE` or `UNSUPPORTED_ON_MACHINE`, do what `Next` says |
+| `device_control` | `home`, `back` (Android), `volume_up`, `volume_down` (phones), `open_url` (Simulator), `rotate` portrait or landscape (phones and the emulator), `pose` with `fold` (folded, book or unfolded) and `orientation` for an iPhone Duo. `alert` is not available on any machine: `look` and tap the alert's button. If an action answers `NOT_AVAILABLE` or `UNSUPPORTED_ON_MACHINE`, do what `Next` says |
 | `simulator` | the iOS Simulator in a macOS lease: `list`, `boot`, `open_url`, `install` (a zipped .app already on the VM), `launch`; then `look`/`act` with `target: simulator` |
 | `app_upload`, `app_control` | `app_upload {url}` puts a build on the Android emulator; `app_control` `install` (https URL or `lt://…`; real phones mid-lease too, iPhone builds re-signed), `launch`, `stop`, `reset`, `uninstall`. Where a machine cannot do one, the error names what to use |
 | `exec`, `file_transfer` | run a shell command as the lease user (`sensitive: true` keeps it out of logs); push, pull (inline up to 256 KB) or list files |
@@ -203,7 +205,7 @@ Machine tools take `lease_id` (not `lease_create`, `lease_get`, `guide` or the c
 | `report_issue` | a pre-filled GitHub issue link (bug or feature request) for this repo, with the machine, client and server version filled in and keys, tokens and emails removed. It files nothing: the user reviews and submits it. Ask the user first |
 | `guide` | how-to from the server: getting-started, choosing-a-machine, look-and-act, apps, desktop, simulator, real-phones, errors, limits, security, credits, plans |
 | `credits_balance`, `buy_credits` | credits left; buy more (real money, only when the user asks) |
-| `plan_status`, `subscribe_plan`, `cancel_plan`, `set_billing_details` | machine plans and billing details (only when the user asks) |
+| `plan_status`, `subscribe_plan`, `cancel_plan`, `set_billing_details` | TestMu Embody plans and billing details (only when the user asks) |
 
 Prompts: `test-app`, `reproduce-bug`, `explore-device`, `run-on-desktop`. Resources: `agent-infra://templates`, `agent-infra://leases`, `agent-infra://leases/{lease_id}` (and `/screen`, `/ui-tree`, `/actions`), `agent-infra://guides/{topic}`. Resources are for viewing; to act, call `look`.
 
@@ -221,7 +223,8 @@ Ask for them at create, `lease_create {template, device_logs: true}`, to capture
 Leasing uses credits for every minute a machine is held, from ready to release. `credits_balance` shows what is left; at 0, `lease_create` fails with `INSUFFICIENT_CREDITS` and a running lease ends (`credits_exhausted`). Tell the user; buy only if they asked, within the limit they set.
 
 - `buy_credits {quantity}` answers with a price first (Machine Payments Protocol). A payment-capable client pays it and repeats the call; otherwise ask the person for a one-time payment token and call again with `{quantity, shared_payment_token, amount, currency}`.
-- `subscribe_plan` with no arguments lists machine plans; with `{price_id, quantity}` it gives the price and the approval to ask the person for. `plan_status` shows plans; `cancel_plan` ends one at the end of its paid period.
+- Credits are universal (any product) and top up a paid TestMu Embody plan: without one, `buy_credits` answers `PLAN_REQUIRED`. An unclaimed trial is claimed by subscribing to a plan with the person's `email`.
+- `subscribe_plan` with no arguments lists TestMu Embody plans; with `{price_id, quantity}` it gives the price and the approval to ask the person for. `plan_status` shows plans; `cancel_plan` ends one at the end of its paid period.
 - `set_billing_details` only with the person's own details, when a purchase answers `BILLING_DETAILS_REQUIRED`.
 - `guide {topic: "credits"}` and `guide {topic: "plans"}` have the details.
 

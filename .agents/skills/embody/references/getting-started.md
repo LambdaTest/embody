@@ -5,7 +5,9 @@ TestMu Embody leases you a machine; you drive it with these tools and release it
 1. `lease_get {}`: your templates (what you may lease) and your active leases.
 2. `lease_create {template}`: waits up to 45 s with progress. `status: provisioning` means poll
    `lease_get {lease_id, wait_seconds: 30}` until `state: ready`. Retry a lost create with the same
-   `idempotency_key`, never without it (you would lease twice).
+   `idempotency_key`, never without it (you would lease twice). Once it is ready, show the person its
+   `dashboard_url` so they can watch it live (screen, activity, recording); `dashboard {lease_id}` returns it again
+   (this server cannot open links for them).
 3. `look {lease_id}`: a JPEG, its `screenshot_id`, and a numbered UI tree (@e1, @e2…) where the machine has one.
 4. `act {lease_id, screenshot_id, steps: [...]}`, then `look` or `wait_for` to verify. Never assume an action worked.
 5. `lease_release {lease_id}`, also when the work failed. Leases end by themselves only at their TTL or idle timeout.

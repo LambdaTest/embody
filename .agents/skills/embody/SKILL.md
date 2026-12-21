@@ -10,7 +10,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "1.3"
+  version: "1.4"
   updated: "2026-12-15"
 ---
 
@@ -108,7 +108,7 @@ Machines differ in what they support (shell, files, a numbered UI tree, device l
    - `device_logs: true` to capture logcat or the iOS syslog from the first second (they can also be started later; see Device logs)
    - `idempotency_key`, reused on a retry
 
-   If the answer is not `ready`, poll `lease_get {lease_id, wait_seconds: 30}`. When the lease answer has a `viewer_url`, share it with the user: it is a view-only link to watch the session live.
+   If the answer is not `ready`, poll `lease_get {lease_id, wait_seconds: 30}`. Once it is ready, show the user its `dashboard_url`: the lease's page on the TestMu Embody dashboard, where they watch it live (screen, activity, recording). `dashboard {lease_id}` returns it again.
 2. **Look.** `look` gives a screenshot, a `screenshot_id` and, where the machine has one, a numbered tree (`@e1`…). `tree_error` or no tree means: target by x,y.
 3. **Act.** `act {lease_id, screenshot_id, steps}` with a short batch of steps:
    - `tap` or `long_press` by ref, selector (`text=…`, `id=…`, `label=…`) or x,y
@@ -123,7 +123,7 @@ Keeping the machine: `lease_get {lease_id}` shows when the lease expires and how
 Read `warnings` on every answer. It appears when the lease reaches its maximum lifetime in under 2 minutes, when the credits left pay for under about 10 minutes of it, or when it is about to end idle. Tell the user, then extend, save what you need or release, as the warning says.
 
 Other tools:
-- `device_control`: hardware buttons, rotate, open a URL. If an action answers `NOT_AVAILABLE` or `UNSUPPORTED_ON_MACHINE`, do what its `Next` says.
+- `device_control`: hardware buttons, rotate, open a URL, and `pose` to fold an iPhone Duo (`capabilities.fold`: `fold` folded, book or unfolded, and `orientation`; `lease_create` takes `fold` too). If an action answers `NOT_AVAILABLE` or `UNSUPPORTED_ON_MACHINE`, do what its `Next` says.
 - `simulator`: boot the iOS Simulator on a Mac, install and launch an app, then `look` and `act` with `target: simulator`.
 - `exec` and `file_transfer`: a shell and files, on machines whose `capabilities` include them.
 - `record` (`start`, then `stop`): a screen recording of a desktop, the Simulator, the Android emulator or a real phone, up to an hour; `stop` answers with its link.
@@ -171,6 +171,7 @@ A failure in the user's app is the app's bug: report it to the user. `report_iss
 ## Credits
 
 - Leasing uses TestMu AI credits for the time a machine is held. `credits_balance` shows what's left; `guide {topic: "credits"}` has the rates and how to add more.
+- Credits are universal (any product) and top up a paid TestMu Embody plan: without one, `buy_credits` answers `PLAN_REQUIRED`; subscribe first (`guide {topic: "plans"}`).
 - `INSUFFICIENT_CREDITS`: tell the user.
 - Tools that buy credits or start, change or cancel a plan spend real money. Use them only when the user asks, within their limit.
 

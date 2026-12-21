@@ -1,6 +1,6 @@
 # Free trial: lease a machine with no account
 
-An agent can start an TestMu Embody trial for a person who has no TestMu AI account: no sign-up, no browser, no credentials. Three HTTP calls give a bearer token for 60 minutes and 100 credits, and a link the person can open later to keep the work in a real account.
+An agent can start a TestMu Embody trial for a person who has no TestMu AI account: no sign-up, no browser, no credentials. Three HTTP calls give a bearer token for 60 minutes and 100 credits, and a link the person can open later to keep the work in a real account.
 
 A trial leases the Android emulator, a Linux desktop (`ubuntu`) and macOS with the iOS Simulator (`ios-simulator`, `macos-…`). Real phones need an account. `lease_get` with no arguments lists exactly what the trial may lease.
 
@@ -80,7 +80,7 @@ look {lease_id} → act … → lease_release {lease_id}
 ```
 
 - The token and the trial end at `expires_at`. The trial has 100 credits; every minute a machine is held uses some (`credits_balance` shows what is left where the server offers it). Answers carry `warnings` when the lease or the credits are about to run out.
-- A trial cannot buy credits (`CLAIM_REQUIRED`): give the person the claim link instead.
+- A trial cannot buy credits (`CLAIM_REQUIRED`). Subscribing to a TestMu Embody plan with the person's email claims it (`guide {topic: "plans"}`); otherwise give the person the claim link.
 - Release every lease when done, as always.
 
 ## Keep the work: claim the trial
