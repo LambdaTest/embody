@@ -19,6 +19,16 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 - Browser skill (`embody-browser` 1.6): after a 401 with the OAuth bearer, refresh or reauthenticate the MCP connection before calling `browser_endpoint` again (it returns the bearer the connection already holds). The Node and Python examples and `check.mjs` use the bearer in `EMBODY_TOKEN` over Basic when both are set, so a run never lands silently on another account's keys.
 
+## 2026-12-21
+
+- `dashboard_url` on every lease and a `dashboard` tool: the lease's page on the TestMu Embody dashboard, where the person watches it live (screen, activity, recording). Agents show it once the lease is ready.
+- iPhone Duo folds, real or on the iOS Simulator (`capabilities.fold`): `device_control` `pose` sets `fold` (folded, book, unfolded) and `orientation` in one call, and `lease_create` takes `fold`.
+- Credits are universal and top up a paid TestMu Embody plan: `buy_credits` answers `PLAN_REQUIRED` without one. An unclaimed trial is claimed when it subscribes to a plan with the person's email (`EMAIL_REQUIRED` without it).
+- `look`: a `tree_error` with `next_step` says how to get the tree back (the iOS Simulator: boot it again).
+- The server log keeps a failed call's error message, except when its arguments had a redacted value.
+- Desktop guide: rendering with Blender's Cycles on a Mac's GPU. Choosing a machine: `browser_endpoint` for web-only work.
+- Skill (`SKILL.md` 1.4), AGENTS.md and the guide pages updated for the above.
+
 ## 2026-12-15
 
 - Free trial with no account, documented for agents: [docs/free-trial.md](docs/free-trial.md), also in the skill as `references/free-trial.md`. The skill, AGENTS.md, README and llms.txt offer it before sign-up.

@@ -31,6 +31,10 @@ models per real-device template with their OS versions), or stop and tell the us
   landscape can miss while act still answers done, so check with look. Launching an app can turn the phone back.
 - Rotate: `device_control {action: rotate, orientation: portrait | landscape}` (also android-emulator), then look:
   x,y follow the new orientation. Desktops and the iOS Simulator do not rotate (NOT_AVAILABLE).
+- Fold: an iPhone Duo (real-ios or ios-simulator, `capabilities.fold` true) folds: `device_control {action: pose,
+  fold?: folded | book | unfolded, orientation?}` folds first, then turns, and answers the new screen size; look again
+  after it (the simulator keeps its orientation: fold alone). `lease_create {template: "real-ios" | "ios-simulator",
+  device: "iPhone Duo", fold?}` poses it once it is ready.
 - Screenshots arrive full size and are scaled by the server, so a look takes a little longer than on an emulator.
 - Screen recording: `record {action: "start"}`, later `{action: "stop"}` (the whole screen; `view: "simulator"`
   is macOS only). Up to an hour; the service keeps the MP4 with the session and stop answers its `url`.

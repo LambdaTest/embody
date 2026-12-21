@@ -27,6 +27,9 @@ with file_transfer or use exec instead. Phone buttons: use `key` steps.
 
 macOS GUI apps: start them with exec `open -a <App>` or `open <path>/<App>.app`. An app binary run straight from
 exec stays behind Finder, and keys you type go to Finder with no error; check the menu bar names the app before typing.
+Blender on macOS: before opening it, exec `launchctl setenv CYCLES_METAL_ASYNC_PSO_CREATION 0`, or Cycles renders on the
+GPU hang. Blender run straight from exec needs it in `env` instead. The first GPU render takes about a minute. This fixes
+renders only: never use the 3D view's Rendered mode with Cycles on the GPU, it stays empty and then freezes Blender.
 Linux: no app install; `open_url` is NOT_AVAILABLE (exec `xdg-open '<url>'`). Logs: exec `journalctl --user -n 200`
 (Linux), `log show --last 5m --style compact` (macOS). `logs` source app, system and crash are NOT_AVAILABLE on desktops.
 A macOS lease also runs the iOS Simulator (see the simulator topic).

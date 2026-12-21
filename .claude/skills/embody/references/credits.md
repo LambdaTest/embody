@@ -25,8 +25,12 @@ How buying works (Machine Payments Protocol):
 
 - The price and the allowed quantities come from billing, never from your request. A refused quantity says why.
 - An approval pays once, for that price only. Sending the same one again returns the purchase already made (`already_paid: true`) and adds nothing. PAYMENT_REFUSED means start again from step 1.
-- An unclaimed trial account cannot buy (CLAIM_REQUIRED): show the person the claim link you got when the trial
-  started. After they sign up, connect signed in as them and buy.
+- Credits are universal (they work with any product) and top up a paid TestMu Embody plan. An account without one gets PLAN_REQUIRED from `buy_credits`, and
+  `credits_balance` says `plan_required: true`: subscribe to a plan first (guide {topic: plans}), then buy.
+- An unclaimed trial account cannot buy credits (CLAIM_REQUIRED). Buying a TestMu Embody plan is how it is claimed: ask
+  the person for their email address and pass it as `email` to `subscribe_plan` (see the plans topic). Credits
+  then top up that plan, bought signed in as that person. Where this server cannot claim, show the person the claim
+  link you got when the trial started.
 - UNAVAILABLE from a credit tool: read the message. "Not known whether the payment went through" means call
   `credits_balance`; if the credits did not arrive, send the same approval again (it never charges twice) and do not
   pay with a new one. Otherwise nothing was charged.

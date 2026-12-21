@@ -8,7 +8,7 @@ macOS the tree is the frontmost app's windows, then the menu bar and the Dock.
 `region {x, y, width, height}` (macOS) zooms into part of the screen at full resolution to read small text: in the
 pixels of `screenshot_id`'s image, or screen points without one; act x,y on the zoomed image map back.
 If a screen's tree cannot be read (the iPhone home screen), look still returns the screenshot with `tree_error`:
-target by x,y. On a real iPhone the phone checks taps, long presses and swipes against its tree, so while the tree
+target by x,y. A `tree_error` with `next_step` says how to get the tree back (the iOS Simulator: boot it again). On a real iPhone the phone checks taps, long presses and swipes against its tree, so while the tree
 cannot be read they are refused, x,y too, as BLOCKED_BY_POLICY rule unverified_target: open the app with
 `app_control launch` (or device_control home), look, and retry; if it keeps refusing, tell the person.
 

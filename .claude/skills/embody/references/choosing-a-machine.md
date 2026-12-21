@@ -1,6 +1,8 @@
 # Choosing a machine
 
 `lease_get {}` lists the templates your account may lease and their OS versions (also agent-infra://templates).
+Only a web browser? `browser_endpoint {os?}` returns a cloud Chrome's CDP endpoint, with no lease: ubuntu by default,
+or macos-tahoe / macos-sequoia.
 
 | template | machine | UI tree | exec / files | apps |
 |---|---|---|---|---|
