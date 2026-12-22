@@ -167,7 +167,7 @@ What each machine can do (also in `capabilities` on every lease):
 | Install apps | Android emulator: `app_upload {url}`; macOS and `ios-simulator`: `exec` `curl -fLo ~/agent-apps/App.zip <https url>`, then `simulator {action: "install", path: "~/agent-apps/App.zip"}` (a zipped .app); real phones: `app_control {action: "install", source: "https://…"}`. `guide {topic: "apps"}` has the exact call for each machine. If an install fails, report the error and stop: do not retry in a loop or lease more phones to get around it |
 | `device_logs` | real Android, real iPhone, Android emulator (from the first second with `device_logs: true` at create; otherwise from the first `device_logs` call) |
 | `rotate` | phones and the Android emulator |
-| `pose` (fold) | an iPhone Duo, real or on the iOS Simulator (`capabilities.fold`) |
+| `pose` (fold) | an iPhone Duo, real or on the iOS Simulator, when the lease shows `capabilities.fold: true` (a real Duo that shows `false` cannot fold yet: use the Simulator's iPhone Duo) |
 | `lease_metrics` | desktops and the emulator |
 
 ## 3. The loop
@@ -183,7 +183,7 @@ What each machine can do (also in `capabilities` on every lease):
    - phones: `tap`, `long_press`, `type` (`sensitive: true` for secrets), `key` (`enter`, `home`; `back` on Android), `swipe`, `scroll`, `launch {app_id}`;
    - desktops: `left_click`, `right_click`, `double_click`, `key` combos such as `ctrl+s`, `scroll`.
    After the first step a ref may be stale: use selectors or look again.
-4. **Verify.** `look` again or `wait_for {text | gone | stable_ms}`. Never assume an action worked.
+4. **Verify.** `look` again or `wait_for {text | gone | stable_ms}`. Never assume an action worked. `text` and `gone` waits last at most 15 s and need a UI tree; `stable_ms` waits up to 30 s on any machine.
 5. **Release.** `lease_release {lease_id}`.
 
 Machine tools take `lease_id` (not `lease_create`, `lease_get`, `guide` or the credit and plan tools). Pass it on every call once you hold a lease: omitting it acts on the only active lease, which may not be the one you meant.
@@ -197,7 +197,7 @@ Machine tools take `lease_id` (not `lease_create`, `lease_get`, `guide` or the c
 | `look`, `act`, `wait_for` | see the screen, act on it, wait for a change |
 | `device_control` | `home`, `back` (Android), `volume_up`, `volume_down` (phones), `open_url` (Simulator), `rotate` portrait or landscape (phones and the emulator), `pose` with `fold` (folded, book or unfolded) and `orientation` for an iPhone Duo. `alert` is not available on any machine: `look` and tap the alert's button. If an action answers `NOT_AVAILABLE` or `UNSUPPORTED_ON_MACHINE`, do what `Next` says |
 | `simulator` | the iOS Simulator in a macOS lease: `list`, `boot`, `open_url`, `install` (a zipped .app already on the VM), `launch`; then `look`/`act` with `target: simulator` |
-| `app_upload`, `app_control` | `app_upload {url}` puts a build on the Android emulator; `app_control` `install` (https URL or `lt://…`; real phones mid-lease too, iPhone builds re-signed), `launch`, `stop`, `reset`, `uninstall`. Where a machine cannot do one, the error names what to use |
+| `app_upload`, `app_control` | `app_upload {url}` puts a build on the Android emulator; `app_control` `install` (https URL or `lt://…`; real phones mid-lease too; iPhone builds are re-signed, which removes push notifications, App Groups and associated domains) and `launch`. `stop`, `reset` and `uninstall` are not available yet: the error names the `exec` command to use on the emulator or the Simulator, and releasing wipes a real phone |
 | `exec`, `file_transfer` | run a shell command as the lease user (`sensitive: true` keeps it out of logs); push, pull (inline up to 256 KB) or list files |
 | `device_logs` | the device's logcat or iOS syslog, from an offset |
 | `logs` | `source: actions`: what agents did on this lease through this server; `app`, `system`, `crash`: from a phone's or the emulator's device log |
@@ -224,6 +224,7 @@ Ask for them at create, `lease_create {template, device_logs: true}`, to capture
 Leasing uses credits for every minute a machine is held, from ready to release. `credits_balance` shows what is left; at 0, `lease_create` fails with `INSUFFICIENT_CREDITS` and a running lease ends (`credits_exhausted`). Tell the user; buy only if they asked, within the limit they set.
 
 - `buy_credits {quantity}` answers with a price first (Machine Payments Protocol). A payment-capable client pays it and repeats the call; otherwise ask the person for a one-time payment token and call again with `{quantity, shared_payment_token, amount, currency}`.
+- Every purchase answers with a price first, and a person approves that exact amount before anything is charged.
 - Credits are universal (any product) and top up a paid TestMu Embody plan: without one, `buy_credits` answers `PLAN_REQUIRED`. An unclaimed trial is claimed by subscribing to a plan with the person's `email`.
 - `subscribe_plan` with no arguments lists TestMu Embody plans; with `{price_id, quantity}` it gives the price and the approval to ask the person for. `plan_status` shows plans; `cancel_plan` ends one at the end of its paid period.
 - `set_billing_details` only with the person's own details, when a purchase answers `BILLING_DETAILS_REQUIRED`.
@@ -234,7 +235,8 @@ Leasing uses credits for every minute a machine is held, from ready to release. 
 - Lifetime: `ttl_seconds` default 1800 (30 min), 60 to 21600 (6 h); a free account's leases last at most 1800 s, and a plan may set its own maximum. Set it at `lease_create` for the time the work needs. `lease_get {lease_id}` shows `expires_at`; call `lease_extend {lease_id, seconds}` before then to keep the lease. Where this file and the server disagree on a limit, the server is right: `guide {topic: "limits"}`.
 - Idle: `idle_timeout_seconds` default 600 (10 min), at most the TTL. A ready lease with no machine call (`look`, `act`, `exec`…) for that long ends (`idle`); `lease_get` does not count, and shows `idle_seconds_left`.
 - Waits: `lease_create`/`lease_get` at most 45 s a call. `act` 1-20 steps. `exec` timeout 1-600 s (default 60); output over 20,000 characters keeps the end. `file_transfer` pull inline up to 256 KB. Hosted request bodies up to 20 MB.
-- Network: each lease has a traffic rate limit and quota set by the plan; `lease_metrics` shows MB in and out. When the internet stops, check it, and lease a new machine for a fresh quota.
+- Network: each lease has a traffic rate limit and quota set by the plan; `lease_metrics` shows MB in and out. When the quota is used up the machine loses internet for the rest of the lease: lease a new machine for a fresh quota.
+- Billing: every minute from ready to release is charged, idle time included. Release as soon as the work is done.
 - The hosted server cannot read files on the user's computer: pass https URLs or inline content.
 - Warnings: an answer carries `warnings` when the lease reaches its maximum lifetime in under 2 min, when the credits left pay for under about 10 min of it, or when it is about to end idle. Tell the user, then extend, save what you need or release.
 
