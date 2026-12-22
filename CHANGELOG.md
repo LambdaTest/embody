@@ -4,6 +4,8 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 ## Unreleased
 
+- TypeScript SDK, `@testmuai/embody-sdk` ([`sdk/`](sdk/README.md)): lease and drive any Embody machine from code or CI, with a fake backend for offline tests. Every change to `sdk/` on `main` publishes the next npm version (`release-sdk.yml`, tag `sdk-v<version>`).
+
 - Use cases for machines and for cloud Chrome, each with a prompt to try: [docs/use-cases](docs/use-cases/README.md).
 
 - `@testmuai/embody` releases itself: every change to `cli/` or the skills on `main` publishes the next npm version (release workflow), and the MCP Registry entry points at the latest one. The bridge now names the real MCP client in its User-Agent.

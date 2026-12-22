@@ -1,0 +1,1135 @@
+openapi: 3.1.0
+info:
+  title: TestMu Embody Toolbox API (canonical)
+  version: 0.1.0
+  description: |
+    One shape for every leased machine, reached at `/v1/leases/{id}/toolbox/{path}`; the service forwards it to the
+    machine.
+
+    Three dialects serve it today. `x-dialects` on each operation records how the SDK adapts:
+    - `lnrc`: the desktop VMs (macOS and Linux); iOS Simulator under `/sim/*` on macOS.
+    - `mb-emulator`: Android emulators.
+    - `mb-device`: real Android phones and iPhones.
+
+    Before the lease is ready, the desktop VM and the emulator answer 409 to everything but `/health`, and the
+    real device answers 409 `LEASE_EXPIRED`. The SDK treats a 409 on a lease the API calls ready as "not ready yet".
+servers:
+  - url: https://embody-api.lambdatest.com/v1/leases/{lease_id}/toolbox
+    variables:
+      lease_id:
+        default: lse-desktop-macos-01JDQ8Z3K4M9X2R7T5VBN6PQ8W
+security:
+  - leaseToken: []
+  - apiKeyBearer: []
+paths:
+  /health:
+    get:
+      operationId: health
+      responses:
+        "200":
+          description: The toolbox is up
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: {type: string}
+        default:
+          $ref: "#/components/responses/Error"
+  /device-logs:
+    get:
+      operationId: readDeviceLogs
+      summary: The lease's device logs from a byte offset to the current end
+      description: |
+        Only for a lease created with `device_logs`. At most 8 MB an answer: the next offset is `offset` plus the bytes
+        returned; read on while it is below `X-Log-Size`. Clients always send `offset`; without it the whole file comes
+        back (the lease service's copy at release).
+      x-dialects:
+        lnrc: absent (404)
+        mb-emulator: same (logcat)
+        mb-device: same (logcat or iOS syslog)
+      parameters:
+        - name: offset
+          in: query
+          description: The first byte to return; past the end it is clamped to the end
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "200":
+          description: Log bytes
+          headers:
+            X-Log-Size:
+              description: The log's whole size now
+              schema:
+                type: integer
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/Error"
+  /exec:
+    post:
+      operationId: exec
+      summary: Run a bash command as the lease user (adb shell on an emulator)
+      description: Destructive and never retried by clients once forwarded.
+      x-dialects:
+        lnrc: same
+        mb-emulator: same (Android sh via adb shell; env names must be shell identifiers)
+        mb-device: absent (404)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExecRequest"
+      responses:
+        "200":
+          description: The command ran (a non-zero exit is still 200)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExecResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /files:
+    get:
+      operationId: readFile
+      x-dialects:
+        lnrc: same; "~" is the lease user's home; offset and length read part of the file
+        mb-emulator: same; "~" is /sdcard; no offset or length
+        mb-device: absent (404)
+      parameters:
+        - $ref: "#/components/parameters/Path"
+        - name: offset
+          in: query
+          description: The first byte to read (lnrc on macOS; Linux ignores it), for pulling a large file in parts
+          schema: {type: integer, minimum: 0}
+        - name: length
+          in: query
+          description: At most this many bytes from offset (lnrc on macOS); the rest of the file without it
+          schema: {type: integer, minimum: 1}
+      responses:
+        "200":
+          description: File bytes
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: writeFile
+      description: Body is the file; parent directories are created. A desktop VM caps an upload at 512 MiB, the emulator at 600 MiB.
+      x-dialects:
+        lnrc: same
+        mb-emulator: same
+        mb-device: absent (404)
+      parameters:
+        - $ref: "#/components/parameters/Path"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Written
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileWritten"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteFile
+      description: Removes a file, or with recursive a directory and everything in it. A missing path is not an error; / and the home directory are refused.
+      x-dialects:
+        lnrc: macOS only (Linux answers 404)
+        mb-emulator: absent; the SDK refuses (use exec)
+        mb-device: absent (404)
+      parameters:
+        - $ref: "#/components/parameters/Path"
+        - name: recursive
+          in: query
+          schema: {type: boolean}
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path, deleted]
+                properties:
+                  path: {type: string}
+                  deleted: {type: boolean}
+        default:
+          $ref: "#/components/responses/Error"
+  /files/stat:
+    get:
+      operationId: statFile
+      x-dialects:
+        lnrc: macOS only (Linux answers 404)
+        mb-emulator: absent; the SDK refuses (use exec)
+        mb-device: absent (404)
+      parameters:
+        - $ref: "#/components/parameters/Path"
+      responses:
+        "200":
+          description: The file's size, type, permissions and modification time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileStat"
+        default:
+          $ref: "#/components/responses/Error"
+  /files/move:
+    post:
+      operationId: moveFile
+      description: Moves or renames a file or directory; a file at to is replaced.
+      x-dialects:
+        lnrc: macOS only (Linux answers 404)
+        mb-emulator: absent; the SDK refuses (use exec)
+        mb-device: absent (404)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from, to]
+              properties:
+                from: {type: string}
+                to: {type: string}
+      responses:
+        "200":
+          description: Moved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [from, to]
+                properties:
+                  from: {type: string}
+                  to: {type: string}
+        default:
+          $ref: "#/components/responses/Error"
+  /files/mkdir:
+    post:
+      operationId: makeDirectory
+      description: Creates a directory and any missing parents.
+      x-dialects:
+        lnrc: macOS only (Linux answers 404)
+        mb-emulator: absent; the SDK refuses (use exec)
+        mb-device: absent (404)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: {type: string}
+      responses:
+        "200":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path]
+                properties:
+                  path: {type: string}
+        default:
+          $ref: "#/components/responses/Error"
+  /files/list:
+    get:
+      operationId: listFiles
+      x-dialects:
+        lnrc: same
+        mb-emulator: same
+        mb-device: absent (404)
+      parameters:
+        - name: path
+          in: query
+          schema:
+            type: string
+            default: "~"
+      responses:
+        "200":
+          description: Directory entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileList"
+        default:
+          $ref: "#/components/responses/Error"
+  /screen:
+    get:
+      operationId: screenSize
+      description: Size in the coordinates input uses (points on macOS, pixels on Android, points on iOS)
+      responses:
+        "200":
+          description: Screen size
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScreenSize"
+        default:
+          $ref: "#/components/responses/Error"
+  /screenshot:
+    get:
+      operationId: screenshot
+      x-dialects:
+        lnrc: PNG; honours max_width; on macOS, x, y, width and height cut out a region (screen points) at the display's full resolution (Linux ignores them)
+        mb-emulator: PNG; honours max_width; no region
+        mb-device: PNG at full size, ignores max_width; `source` query picks the capture path; X-Screenshot-Source header
+      parameters:
+        - name: max_width
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: x
+          in: query
+          description: A region's left edge in screen points (lnrc)
+          schema: {type: integer, minimum: 0}
+        - name: y
+          in: query
+          schema: {type: integer, minimum: 0}
+        - name: width
+          in: query
+          schema: {type: integer, minimum: 1}
+        - name: height
+          in: query
+          schema: {type: integer, minimum: 1}
+      responses:
+        "200":
+          description: The screen
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Error"
+  /orientation:
+    post:
+      operationId: setOrientation
+      summary: Rotate the screen to portrait or landscape
+      x-dialects:
+        lnrc: absent (404); a desktop and the iOS Simulator do not rotate
+        mb-emulator: same
+        mb-device: same
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrientationRequest"
+      responses:
+        "200":
+          description: Rotated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrientationRequest"
+        default:
+          $ref: "#/components/responses/Error"
+  /posture:
+    post:
+      operationId: setPosture
+      summary: Fold a foldable phone and/or rotate the screen; the fold runs first, then the rotation
+      x-dialects:
+        lnrc: absent (404); desktops do not fold or rotate
+        mb-emulator: absent (404)
+        mb-device: |
+          At least one field (400 otherwise, and for a value outside the enums). A fold on a phone that does not fold
+          answers 501 UNSUPPORTED with nothing changed; capability_set.fold says which phones fold (an iPhone Duo).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostureRequest"
+      responses:
+        "200":
+          description: The posture after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostureResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /input:
+    post:
+      operationId: input
+      summary: One input action in screen coordinates
+      x-dialects:
+        lnrc: |
+          action tap→click, double_tap→double_click, right_click, move, swipe→drag on macOS (x2/y2, duration_ms ≤ 10000,
+          500 by default; Linux answers 400), scroll (amount), type (≤1000 runes per call, the SDK splits), key→`keys`
+          ("cmd+s"). No long_press.
+        mb-emulator: |
+          action tap→click, right_click and long_press (800 ms fixed), swipe with to_x/to_y, scroll (amount, 200 px
+          per notch), type (printable ASCII only), key→`keys`. No double_tap (400), no move.
+        mb-device: |
+          action tap, long_press, swipe with x2/y2, type (≤1000 bytes), key ("home", "back", "enter"; iOS: home,
+          volume_up, volume_down). right_click→long_press; scroll is emulated with a swipe by the SDK. Errors coded.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InputAction"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: {type: boolean}
+        default:
+          $ref: "#/components/responses/Error"
+  /ui:
+    get:
+      operationId: desktopUi
+      summary: The desktop's on-screen elements from its accessibility tree, as the emulator's /android/ui answers them
+      x-dialects:
+        lnrc: macOS only (JavaScript for Automation; Linux answers 404), in screen points; the frontmost app's windows first, then the menu bar and the Dock
+        mb-emulator: absent; its list is /android/ui
+        mb-device: absent (404)
+      responses:
+        "200":
+          description: Elements, at most 400
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UiElement"
+        default:
+          $ref: "#/components/responses/Error"
+  /windows:
+    get:
+      operationId: listWindows
+      summary: Every app's windows on the desktop
+      x-dialects:
+        lnrc: macOS only (Linux answers 404)
+        mb-emulator: absent (404)
+        mb-device: absent (404)
+      responses:
+        "200":
+          description: Windows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WindowInfo"
+        default:
+          $ref: "#/components/responses/Error"
+  /ui/snapshot:
+    get:
+      operationId: uiSnapshot
+      summary: On-screen elements with refs (@e1…)
+      x-dialects:
+        lnrc: "macOS: `GET /ui` → the same array as the emulator's (the accessibility tree); the SDK numbers refs. Linux: absent"
+        mb-emulator: "`GET /android/ui` → array of {label, id, class, clickable, editable, x, y, bounds \"[l,t][r,b]\"}; the SDK numbers refs"
+        mb-device: same on Android; iOS answers 501 UNSUPPORTED (IDA `/agent/source` not wired into the toolbox)
+      parameters:
+        - name: image
+          in: query
+          description: "`jpeg` adds image_b64"
+          schema:
+            type: string
+            enum: [jpeg]
+      responses:
+        "200":
+          description: Snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiSnapshot"
+        default:
+          $ref: "#/components/responses/Error"
+  /ui/act:
+    post:
+      operationId: uiAct
+      summary: Up to 20 steps, stop on first error, then settle and diff
+      x-dialects:
+        lnrc: absent; the SDK runs the steps through /input and /ui
+        mb-emulator: absent; the SDK runs the steps through /input and /android/ui
+        mb-device: same (Android)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActRequest"
+      responses:
+        "200":
+          description: All steps ran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /ui/wait:
+    post:
+      operationId: uiWait
+      x-dialects:
+        lnrc: absent; the SDK polls /ui
+        mb-emulator: absent; the SDK polls /android/ui
+        mb-device: same (Android); timeout default 5 s, max 15 s
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WaitRequest"
+      responses:
+        "200":
+          description: Matched or timed out (`ok`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WaitResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /apps/install:
+    post:
+      operationId: installApp
+      x-dialects:
+        lnrc: "{path} of a .app or .zip already on the VM (PUT /files first); macOS only; same handler as /sim/install"
+        mb-emulator: the .apk as the body (application/vnd.android.package-archive), or JSON {url} (https)
+        mb-device: JSON {url}, https only; lt:// apps are installed only through the lease's `app` at create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstallRequest"
+          application/vnd.android.package-archive:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Installed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstalledApp"
+        default:
+          $ref: "#/components/responses/Error"
+  /apps/launch:
+    post:
+      operationId: launchApp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [app_id]
+              properties:
+                app_id: {type: string}
+      responses:
+        "200":
+          description: Launched
+          content:
+            application/json:
+              schema:
+                type: object
+        default:
+          $ref: "#/components/responses/Error"
+  /sim/devices:
+    get:
+      operationId: simDevices
+      x-dialects:
+        lnrc: macOS only; filtered to the lease's allowed iOS versions
+        mb-emulator: absent
+        mb-device: absent
+      responses:
+        "200":
+          description: Simulators
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [devices]
+                properties:
+                  devices:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SimDevice"
+        default:
+          $ref: "#/components/responses/Error"
+  /sim/boot:
+    post:
+      operationId: simBoot
+      description: Boots (33–49 s) and starts WebDriverAgent. 403 for an iOS version the lease may not use (with `allowed`), 404 when none matches.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimBootRequest"
+      responses:
+        "200":
+          description: Booted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimBooted"
+        default:
+          $ref: "#/components/responses/Error"
+  /sim/shutdown:
+    post:
+      operationId: simShutdown
+      x-status: proposed
+      x-dialects:
+        lnrc: absent
+      responses:
+        "200":
+          description: Shut down
+        default:
+          $ref: "#/components/responses/Error"
+  /sim/openurl:
+    post:
+      operationId: simOpenUrl
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                udid: {type: string}
+                url: {type: string}
+      responses:
+        "200":
+          description: Opened
+          content:
+            application/json:
+              schema:
+                type: object
+        default:
+          $ref: "#/components/responses/Error"
+  /sim/install:
+    post:
+      operationId: simInstall
+      description: Installs a .app or a zipped .app already on the VM (the VM unzips it)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                udid: {type: string}
+                path: {type: string}
+      responses:
+        "200":
+          description: Installed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstalledApp"
+        default:
+          $ref: "#/components/responses/Error"
+  /sim/launch:
+    post:
+      operationId: simLaunch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bundle_id]
+              properties:
+                udid: {type: string}
+                bundle_id: {type: string}
+      responses:
+        "200":
+          description: Launched
+          content:
+            application/json:
+              schema:
+                type: object
+        default:
+          $ref: "#/components/responses/Error"
+  /sim/screenshot:
+    get:
+      operationId: simScreenshot
+      description: PNG; X-Device-Width and X-Device-Height give the simulator's size in points
+      parameters:
+        - name: udid
+          in: query
+          schema: {type: string}
+        - name: max_width
+          in: query
+          schema: {type: integer}
+      responses:
+        "200":
+          description: The simulator screen
+          headers:
+            X-Device-Width:
+              schema: {type: integer}
+            X-Device-Height:
+              schema: {type: integer}
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Error"
+  /sim/ui:
+    get:
+      operationId: simUi
+      summary: The booted iOS Simulator's on-screen elements from WebDriverAgent, as /ui and the emulator's /android/ui answer them
+      x-dialects:
+        lnrc: "macOS only, in simulator points (the points /sim/input takes, the size /sim/screenshot's X-Device-Width and X-Device-Height give); 409 before /sim/boot, 502 when WebDriverAgent fails; the SDK numbers refs"
+        mb-emulator: absent
+        mb-device: absent
+      responses:
+        "200":
+          description: Elements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UiElement"
+        default:
+          $ref: "#/components/responses/Error"
+  /sim/input:
+    post:
+      operationId: simInput
+      x-dialects:
+        lnrc: "action tap, double_tap, long_press, swipe with to_x/to_y, type, button (key→button name); points; 409 before /sim/boot"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InputAction"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+        default:
+          $ref: "#/components/responses/Error"
+components:
+  securitySchemes:
+    leaseToken:
+      type: http
+      scheme: bearer
+      description: The lease's `token` (`ltl_…`) from create or GET; valid only for that lease.
+    apiKeyBearer:
+      type: http
+      scheme: bearer
+      description: The owner's base64 `username:access_key` (Basic is also accepted).
+  parameters:
+    Path:
+      name: path
+      in: query
+      required: true
+      schema:
+        type: string
+  responses:
+    Error:
+      description: |
+        Proxy: 401 bad credential, 404 lease not found, 409 "lease is <state>" or "lease has expired" (expired,
+        not yet swept: GET may still say ready), 429 rate limited (Retry-After 1), 503 LEASE_RECOVERING
+        (Retry-After 5) or auth unavailable, 502 the machine did not answer.
+        Proxy, billing: 402 INSUFFICIENT_CREDITS once the lease ended `credits_exhausted`.
+        Machine, all dialects: 400 invalid, 404 missing file or route, 409 not prepared, 501 unsupported.
+        Desktop VM: 409 "no simulator is booted" on /sim/* before /sim/boot; 503 when a feature is not enabled for the lease.
+        Emulator: 429 when another call holds the emulator.
+        Real device: 423 DEVICE_BUSY, 503 CLEANUP_PENDING (previous lease still being wiped), 409 NO_FOCUSED_FIELD
+        (type with no focused field), 409 LEASE_EXPIRED before prepare or after the lease epoch moved on.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/CodedError"
+              - $ref: "#/components/schemas/FlatError"
+  schemas:
+    CodedError:
+      type: object
+      description: Canonical, and the real device's shape today
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              examples: [INVALID_ARGS, UNSUPPORTED, LEASE_EXPIRED, ELEMENT_NOT_FOUND, BLOCKED_BY_POLICY, DEVICE_ERROR]
+            message: {type: string}
+            next_step: {type: string}
+            step:
+              type: integer
+              description: The /ui/act step that failed
+    FlatError:
+      type: object
+      description: The desktop VM, the emulator and the session proxy today
+      required: [error]
+      properties:
+        error: {type: string}
+        code: {type: string}
+        next_step: {type: string}
+        allowed:
+          type: array
+          items: {type: string}
+    ExecRequest:
+      type: object
+      required: [command]
+      properties:
+        command: {type: string}
+        cwd: {type: string}
+        env:
+          type: object
+          additionalProperties: {type: string}
+        timeout_seconds:
+          type: integer
+          default: 60
+          maximum: 600
+    ExecResult:
+      type: object
+      required: [exit_code, stdout, stderr, duration_ms, timed_out, output_truncated]
+      properties:
+        exit_code: {type: integer}
+        stdout: {type: string}
+        stderr: {type: string}
+        duration_ms: {type: integer}
+        timed_out: {type: boolean}
+        output_truncated:
+          type: boolean
+          description: More than 1 MiB per stream
+    FileWritten:
+      type: object
+      required: [path, size]
+      properties:
+        path: {type: string}
+        size: {type: integer}
+    FileStat:
+      type: object
+      required: [path, size, is_dir, mode, modified]
+      properties:
+        path: {type: string}
+        size: {type: integer}
+        is_dir: {type: boolean}
+        mode:
+          type: string
+          description: Permissions, octal ("644")
+        modified:
+          type: string
+          format: date-time
+    UiElement:
+      type: object
+      description: One element of a flat accessibility list (desktop GET /ui, emulator GET /android/ui), in screen points
+      required: [label, class, x, y, bounds]
+      properties:
+        label: {type: string}
+        id: {type: string}
+        class:
+          type: string
+          description: The role (Button, TextField, Link…) or the Android class
+        clickable: {type: boolean}
+        editable: {type: boolean}
+        x:
+          type: integer
+          description: The centre
+        y: {type: integer}
+        bounds:
+          type: string
+          examples: ["[10,20][110,60]"]
+    WindowInfo:
+      type: object
+      required: [app, title, x, y, width, height, focused, minimized]
+      properties:
+        app: {type: string}
+        pid: {type: integer}
+        title: {type: string}
+        x: {type: integer}
+        y: {type: integer}
+        width: {type: integer}
+        height: {type: integer}
+        focused: {type: boolean}
+        minimized: {type: boolean}
+    FileList:
+      type: object
+      required: [path, entries]
+      properties:
+        path: {type: string}
+        entries:
+          type: array
+          items:
+            type: object
+            required: [name, size, is_dir]
+            properties:
+              name: {type: string}
+              size: {type: integer}
+              is_dir: {type: boolean}
+    ScreenSize:
+      type: object
+      required: [width, height]
+      properties:
+        width: {type: integer}
+        height: {type: integer}
+    InputAction:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [tap, double_tap, long_press, right_click, move, swipe, scroll, type, key]
+        x: {type: integer}
+        y: {type: integer}
+        x2: {type: integer}
+        y2: {type: integer}
+        duration_ms:
+          type: integer
+          maximum: 10000
+        text:
+          type: string
+          maxLength: 1000
+        key:
+          type: string
+          description: A key or combination ("enter", "cmd+s", "home")
+        amount:
+          type: integer
+          description: Scroll notches; positive scrolls down
+    Orientation:
+      type: string
+      enum: [portrait, landscape]
+    OrientationRequest:
+      type: object
+      required: [orientation]
+      properties:
+        orientation:
+          $ref: "#/components/schemas/Orientation"
+    Fold:
+      type: string
+      enum: [folded, book, unfolded]
+    PostureRequest:
+      type: object
+      description: At least one field
+      properties:
+        fold:
+          $ref: "#/components/schemas/Fold"
+        orientation:
+          $ref: "#/components/schemas/Orientation"
+    PostureResult:
+      type: object
+      properties:
+        fold:
+          $ref: "#/components/schemas/Fold"
+        orientation:
+          $ref: "#/components/schemas/Orientation"
+        screen:
+          $ref: "#/components/schemas/ScreenSize"
+    UiRef:
+      type: object
+      required: [ref, role, bounds]
+      properties:
+        ref:
+          type: string
+          examples: ["@e3"]
+        role: {type: string}
+        text: {type: string}
+        desc: {type: string}
+        id: {type: string}
+        bounds:
+          type: array
+          description: "[left, top, right, bottom] in screen pixels"
+          items: {type: integer}
+          minItems: 4
+          maxItems: 4
+        clickable: {type: boolean}
+        focused: {type: boolean}
+        editable: {type: boolean}
+        checked: {type: boolean}
+    UiScreen:
+      type: object
+      properties:
+        app: {type: string}
+        activity: {type: string}
+        orientation:
+          $ref: "#/components/schemas/Orientation"
+        keyboard: {type: boolean}
+        width: {type: integer}
+        height: {type: integer}
+    UiSnapshot:
+      type: object
+      required: [refs, text]
+      properties:
+        rev:
+          type: integer
+          description: Changes only when the tree changes
+        screen:
+          $ref: "#/components/schemas/UiScreen"
+        refs:
+          type: array
+          items:
+            $ref: "#/components/schemas/UiRef"
+        text:
+          type: string
+          description: One line per ref, for a model to read
+        image_b64:
+          type: string
+          description: JPEG, with ?image=jpeg
+    ActStep:
+      type: object
+      description: Exactly one key
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        tap:
+          type: string
+          description: A ref
+        tap_text: {type: string}
+        tap_xy:
+          type: array
+          items: {type: integer}
+          minItems: 2
+          maxItems: 2
+        type: {type: string}
+        fill:
+          type: array
+          description: '["@eN", "text"]'
+          items: {type: string}
+          minItems: 2
+          maxItems: 2
+        key: {type: string}
+        scroll:
+          type: string
+          enum: [up, down, left, right]
+        swipe:
+          type: array
+          description: "[x, y, x2, y2] or with duration_ms"
+          items: {type: integer}
+          minItems: 4
+          maxItems: 5
+        launch: {type: string}
+    ActRequest:
+      type: object
+      required: [steps]
+      properties:
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/ActStep"
+        settle:
+          type: boolean
+          default: true
+        image:
+          type: boolean
+    ActResult:
+      type: object
+      required: [ok]
+      properties:
+        ok: {type: boolean}
+        effects:
+          type: array
+          items: {}
+        settled: {type: boolean}
+        settle_ms: {type: integer}
+        changed:
+          type: object
+          properties:
+            added:
+              type: array
+              items: {type: string}
+            removed:
+              type: array
+              items: {type: string}
+    WaitRequest:
+      type: object
+      properties:
+        text: {type: string}
+        gone: {type: string}
+        ref: {type: string}
+        timeout_ms:
+          type: integer
+          maximum: 15000
+    WaitResult:
+      allOf:
+        - $ref: "#/components/schemas/UiSnapshot"
+        - type: object
+          required: [ok, waited_ms]
+          properties:
+            ok: {type: boolean}
+            waited_ms: {type: integer}
+    InstallRequest:
+      type: object
+      properties:
+        url:
+          type: string
+          description: https URL the machine downloads
+        path:
+          type: string
+          description: Desktop VM only; a .app or .zip on the VM
+    InstalledApp:
+      type: object
+      required: [app_id, platform]
+      properties:
+        app_id: {type: string}
+        name: {type: string}
+        platform:
+          type: string
+          enum: [ios, android]
+        duration_ms: {type: integer}
+        udid: {type: string}
+    SimDevice:
+      type: object
+      required: [udid, name, os_version, state]
+      properties:
+        udid: {type: string}
+        name: {type: string}
+        os_version: {type: string}
+        state: {type: string}
+    SimBootRequest:
+      type: object
+      properties:
+        device:
+          type: string
+          default: iPhone 17 Pro
+        os_version: {type: string}
+        udid: {type: string}
+    SimBooted:
+      type: object
+      required: [udid, name, os_version, width, height]
+      properties:
+        udid: {type: string}
+        name: {type: string}
+        os_version: {type: string}
+        width: {type: integer}
+        height: {type: integer}
+        boot_ms: {type: integer}
+        wda_ms: {type: integer}

@@ -1,0 +1,65 @@
+{
+  "name": "@testmuai/embody-sdk",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for TestMu Embody leases, with a fake backend for tests",
+  "keywords": [
+    "testmu",
+    "embody",
+    "ai-agents",
+    "mcp",
+    "ios-simulator",
+    "android-emulator",
+    "real-devices",
+    "sdk"
+  ],
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/LambdaTest/embody/tree/main/sdk#readme",
+  "bugs": {
+    "url": "https://github.com/LambdaTest/embody/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LambdaTest/embody.git",
+    "directory": "sdk"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./fake": {
+      "types": "./dist/fake/index.d.ts",
+      "default": "./dist/fake/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "embody-fake": "./dist/fake/main.js",
+    "agent-infra-fake": "./dist/fake/main.js"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && tsc -p fake/tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.ts\" \"fake/test/**/*.test.ts\"",
+    "gen": "openapi-typescript spec/lease.yaml --default-non-nullable=false -o src/generated/lease.ts && openapi-typescript spec/toolbox.yaml --default-non-nullable=false -o src/generated/toolbox.ts",
+    "fake": "node fake/src/main.ts",
+    "prepare": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.6",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

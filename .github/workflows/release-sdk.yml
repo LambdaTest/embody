@@ -1,0 +1,71 @@
+name: Release @testmuai/embody-sdk
+
+# Every push to main that changes sdk/ publishes the next npm version of the TypeScript SDK, with provenance, and tags
+# it sdk-v<version>. The version is the next patch after the one on npm, unless sdk/package.json already holds a higher
+# one (raise it there for a minor or major release). Started by hand, it takes a bump or an exact version. sdk/ is
+# exported from the SDK's development repo; edit it there and export, not here.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "sdk/**"
+      - ".github/workflows/release-sdk.yml"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "patch, minor or major (ignored when version is set)"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      version:
+        description: "Exact version to publish (optional)"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-sdk
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'LambdaTest/embody'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: sdk/.nvmrc
+          registry-url: "https://registry.npmjs.org"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Pick the version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump || 'patch' }}
+          EXACT: ${{ inputs.version }}
+        run: |
+          published="$(npm view @testmuai/embody-sdk version 2>/dev/null || echo 0.0.0)"
+          next="$(node ../cli/scripts/next-version.mjs "$published" "$(node -p "require('./package.json').version")" "$BUMP" "$EXACT")"
+          echo "npm has $published; publishing $next"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+      - run: npm version "${{ steps.version.outputs.next }}" --no-git-tag-version --allow-same-version
+      - name: Publish to npm
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Tag the release
+        env:
+          TAG: sdk-v${{ steps.version.outputs.next }}
+        run: |
+          git tag "$TAG" "$GITHUB_SHA"
+          git push origin "$TAG"

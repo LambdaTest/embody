@@ -1,0 +1,1033 @@
+openapi: 3.1.0
+info:
+  title: TestMu Embody Lease API
+  version: 0.1.0
+  description: |
+    Public lease API of TestMu Embody. A lease holds one machine (macOS VM, Linux VM,
+    Android emulator, real Android phone, real iPhone) for a bounded time. Anything marked `x-status: proposed`
+    is not in the service yet; clients must tolerate its absence.
+servers:
+  - url: https://embody-api.lambdatest.com
+    description: Production (host name to be confirmed)
+security:
+  - basicAuth: []
+  - apiKeyBearer: []
+  - agentKeyBearer: []
+tags:
+  - name: templates
+  - name: leases
+paths:
+  /v1/templates:
+    get:
+      tags: [templates]
+      operationId: listTemplates
+      summary: What the caller's org may lease
+      description: An empty `templates` list means the account may not lease anything.
+      responses:
+        "200":
+          description: The org's catalog
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateCatalog"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/AuthUnavailable"
+  /v1/leases:
+    post:
+      tags: [leases]
+      operationId: createLease
+      summary: Queue a lease
+      description: |
+        Answers 202 at once with the queued lease. Poll with `GET /v1/leases/{id}?wait=60` until `ready`.
+        A repeated `Idempotency-Key` (per org, 24 h) returns the lease the first request created.
+        A lease is charged per minute from ready, committed every 5 minutes.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLeaseRequest"
+      responses:
+        "202":
+          description: The lease, usually queued; a repeated Idempotency-Key returns the earlier lease in its current state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lease"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "402":
+          description: |
+            `INSUFFICIENT_CREDITS`: the user's balance is 0 or less. No lease is created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            A request with the same Idempotency-Key is still being handled (retry), or (proposed) the key was used
+            with different parameters (`IDEMPOTENCY_MISMATCH`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          description: |
+            `BILLING_UNAVAILABLE` (billing did not answer the balance check) or authentication unavailable. Retry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags: [leases]
+      operationId: listLeases
+      summary: The caller's leases, newest first, 50 per page
+      parameters:
+        - name: before
+          in: query
+          description: The `next_before` of the previous page
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of leases (without tokens)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaseList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/leases/{id}:
+    parameters:
+      - $ref: "#/components/parameters/LeaseId"
+    get:
+      tags: [leases]
+      operationId: getLease
+      summary: Read a lease, optionally waiting while it is set up
+      parameters:
+        - name: wait
+          in: query
+          description: Hold the call up to this many seconds while the lease is queued or provisioning (capped at 60)
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 60
+      responses:
+        "200":
+          description: The lease; `token` is included once it is ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lease"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [leases]
+      operationId: releaseLease
+      summary: Release a lease
+      description: Safe to repeat. The machine is wiped (phone) or replaced (VM); nothing on it survives.
+      responses:
+        "200":
+          description: The lease, releasing or ended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lease"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/leases/{id}/extend:
+    parameters:
+      - $ref: "#/components/parameters/LeaseId"
+    post:
+      tags: [leases]
+      operationId: extendLease
+      summary: Move a ready lease's expiry out
+      description: |
+        The new expiry is capped at ready_at + the account's maximum lease length: 21600 s by default, 1800 s for a
+        free account, or the plan's own (MAX_EMBODY_SESSION_MINUTES) when shorter; the service clamps silently today.
+        A lease that is not ready answers 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExtendLeaseRequest"
+      responses:
+        "200":
+          description: The extended lease
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lease"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "402":
+          description: |
+            `INSUFFICIENT_CREDITS`: the user's balance is 0 or less. The expiry is unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The lease is not ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: |
+            `BILLING_UNAVAILABLE` (billing did not answer the balance check) or authentication unavailable. Retry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/leases/{id}/device-logs:
+    parameters:
+      - $ref: "#/components/parameters/LeaseId"
+    get:
+      tags: [leases]
+      operationId: getLeaseDeviceLogs
+      summary: The device logs kept from an ended lease created with device_logs
+      description: |
+        The whole logcat or iOS syslog capture, saved at release. While the lease runs, read it from the toolbox
+        (`GET {toolbox_url}/device-logs?offset=N`).
+      responses:
+        "200":
+          description: The log text
+          content:
+            text/plain:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No such lease, or no device logs were kept for it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The lease has not ended yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/leases/{id}/metrics:
+    parameters:
+      - $ref: "#/components/parameters/LeaseId"
+    get:
+      tags: [leases]
+      operationId: getLeaseMetrics
+      summary: The lease's machine metrics, one entry per minute
+      description: |
+        Max CPU, max memory, bytes received and sent and the peak rates of each minute from ready on, oldest first, a
+        day at a time. Desktops and emulators only; real devices report none yet.
+      x-status: proposed
+      parameters:
+        - name: from
+          in: query
+          description: The first minute to return (RFC 3339); the `next` of the previous page
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: A page of the lease's minutes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaseMetrics"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/leases/{id}/activity:
+    parameters:
+      - $ref: "#/components/parameters/LeaseId"
+    get:
+      tags: [leases]
+      operationId: getLeaseActivity
+      summary: What agents did on the lease, one line per toolbox call
+      description: |
+        The machine's activity log as JSON lines (`ActivityEntry`): every toolbox call on the lease (exec, input,
+        screenshots, files, apps, recordings), whichever client made it, with credentials redacted and typed text kept
+        only as its length. A ready lease's log is read live from its machine; an ended lease's is the copy kept at
+        release. `X-Activity-Size` is the whole log's size: pass it as `offset` to read only what was added since.
+      parameters:
+        - name: offset
+          in: query
+          description: Bytes of the log already read, the `X-Activity-Size` of the previous read
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "200":
+          description: The log from `offset` on, whole lines
+          headers:
+            X-Activity-Size:
+              description: The whole log's size in bytes, the next `offset`
+              schema:
+                type: integer
+          content:
+            application/x-ndjson:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "No such lease, or `ACTIVITY_NOT_FOUND`: an ended lease that kept no log, or a machine without one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`ACTIVITY_NOT_READY`: the lease is neither ready nor ended (setting up, or being released)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: The machine did not answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/leases/{id}/recording/start:
+    parameters:
+      - $ref: "#/components/parameters/LeaseId"
+    post:
+      tags: [leases]
+      operationId: startLeaseRecording
+      summary: Start recording a ready lease's screen
+      description: |
+        Desktops (macOS, Linux), the iOS Simulator, the Android emulator and real phones (`real-android`, `real-ios`; the
+        whole screen only). One recording at a time; it runs until stopped, until the lease ends (it is then kept too,
+        except on a real phone lost as `device_lost`) or for an hour.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartRecordingRequest"
+      responses:
+        "200":
+          description: The recording started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordingStarted"
+        "400":
+          description: An unknown view, or a simulator view off macOS (real phones included)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: |
+            `RECORDING_IN_PROGRESS`: one is running or waiting to be stopped. Without a code: the lease is not ready, no
+            iOS Simulator is booted for a simulator view, or the machine's toolbox does not record yet.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: The machine did not answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "`RECORDINGS_UNAVAILABLE`: the service has no bucket to keep recordings"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/leases/{id}/recording/stop:
+    parameters:
+      - $ref: "#/components/parameters/LeaseId"
+    post:
+      tags: [leases]
+      operationId: stopLeaseRecording
+      summary: Stop the lease's recording and keep it
+      description: |
+        Answers once the machine finished the MP4 and the service stored it (S3, in the lease's folder); the lease's
+        `recordings` list it from then on. Can take a minute or more for a long recording.
+      responses:
+        "200":
+          description: The recording kept
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recording"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "No such lease, or `RECORDING_NOT_FOUND`: nothing is recording"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The lease is not ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "502":
+          description: The machine did not answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/leases/{id}/recordings/{name}:
+    parameters:
+      - $ref: "#/components/parameters/LeaseId"
+      - name: name
+        in: path
+        required: true
+        description: The recording's name, as `recordings` and the stop answer give it
+        schema:
+          type: string
+    get:
+      tags: [leases]
+      operationId: getLeaseRecording
+      summary: Download a recording the lease kept
+      description: While the lease runs and after it ended.
+      responses:
+        "200":
+          description: The MP4
+          content:
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "No such lease, or `RECORDING_NOT_FOUND`: it kept no recording of that name"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/leases/{id}/apps/install:
+    parameters:
+      - $ref: "#/components/parameters/LeaseId"
+    post:
+      tags: [leases]
+      operationId: installLeaseApp
+      summary: Install an app on a ready real device or emulator lease
+      description: |
+        Real devices (real-android, real-ios) and the android-emulator. The service resolves an `lt://` app storage ID as the caller,
+        re-signs an iPhone build for the phone, then installs it. Answers once the app is installed, which can take
+        minutes for a large build.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstallAppRequest"
+      responses:
+        "200":
+          description: The app installed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaseAppInstalled"
+        "400":
+          description: |
+            `APP_NOT_FOUND`: the `lt://` ID is not in the caller's app storage. Without that code: a source that is
+            neither `lt://` nor https, or a desktop lease.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The lease is not ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: "`APP_STORAGE_UNAVAILABLE`: app storage or the re-signer did not answer. Without that code: the device did not install the app"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+      description: LambdaTest username and access key.
+    apiKeyBearer:
+      type: http
+      scheme: bearer
+      description: The same bytes as Basic (base64 of `username:access_key`) sent as a bearer token. Accepted today.
+    agentKeyBearer:
+      type: http
+      scheme: bearer
+      description: A scoped agent key (`lta_…`) for CI and for the hosted MCP's credential broker.
+      x-status: proposed
+  parameters:
+    LeaseId:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/LeaseId"
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: |
+        Per org, kept 24 h once the lease exists. A retry with the same key returns the same lease. Proposed: a
+        retry whose body differs answers 409 `IDEMPOTENCY_MISMATCH` (today the earlier lease is returned whatever
+        the body).
+      schema:
+        type: string
+        maxLength: 255
+  responses:
+    BadRequest:
+      description: Invalid request (unknown template, os_version not offered, TTL out of range, labels too big)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: Missing or unknown credential
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: No such lease for this caller (another account's lease is also "not found")
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    AuthUnavailable:
+      description: LambdaTest authentication did not answer; retry in a few seconds
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ServerError:
+      description: Lease service error; retry with the same Idempotency-Key
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    LeaseId:
+      type: string
+      description: "`lse-<kind>-<ULID>`; kind is real-android, real-ios, virt-android, desktop-macos or desktop-linux"
+      pattern: "^lse-(real-android|real-ios|virt-android|desktop-macos|desktop-linux)-[0-9A-HJKMNP-TV-Z]{26}$"
+      examples: [lse-real-android-01JDQ8Z3K4M9X2R7T5VBN6PQ8W]
+    LeaseState:
+      type: string
+      enum: [queued, provisioning, ready, recovering, releasing, ended, failed]
+      description: "`recovering`: a real phone is briefly unusable; not billed, idle clock paused, toolbox answers 503 LEASE_RECOVERING."
+    EndReason:
+      type: string
+      enum: [user, expired, idle, setup_failed, no_capacity, device_lost, billing_unavailable, credits_exhausted]
+      description: |
+        Billing reasons. `credits_exhausted`: credits ran out while the lease ran; it ended immediately, is charged
+        for the minutes it used, and its toolbox calls answer 402 `INSUFFICIENT_CREDITS`. `billing_unavailable`:
+        ended before ready, uncharged (billing is not set up for the template, or could not record the lease).
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          description: |
+            Machine-readable code. Today only LEASE_RECOVERING, INSUFFICIENT_CREDITS and BILLING_UNAVAILABLE.
+            Proposed codes: UNAUTHORIZED, NOT_FOUND, INVALID_ARGUMENT, LEASE_NOT_READY, CONFLICT,
+            IDEMPOTENCY_MISMATCH, AUTH_UNAVAILABLE, INTERNAL.
+        next_step:
+          type: string
+          description: What the caller should do next
+    TemplateCatalog:
+      type: object
+      required: [templates, versions]
+      properties:
+        templates:
+          type: array
+          description: |
+            Template names in a stable order: the org's macOS templates (named by the catalog, `macos-…` by
+            convention), then ios-simulator (when a macOS template has iOS versions), android-emulator, real-android,
+            real-ios, ubuntu. An ios-simulator lease is a lease of the macOS template whose image has the iOS version,
+            with the Simulator booted before it is ready.
+          items:
+            type: string
+          examples: [[macos-sequoia-xcode-16, ios-simulator, android-emulator, real-android, real-ios, ubuntu]]
+        versions:
+          type: object
+          description: OS versions per kind; empty lists, never null
+          required: [ios-simulator, android-emulator, real-android, real-ios]
+          properties:
+            ios-simulator:
+              type: array
+              items: {type: string}
+            android-emulator:
+              type: array
+              items: {type: string}
+            real-android:
+              type: array
+              items: {type: string}
+            real-ios:
+              type: array
+              items: {type: string}
+    LeaseClient:
+      type: object
+      description: Where the agent that created the lease runs, as its MCP server or CLI reports it; every field optional
+      properties:
+        ide:
+          type: string
+          maxLength: 64
+          description: The MCP client or tool name, for example "claude-code" or "lt-agent-cli"
+        ide_version:
+          type: string
+          maxLength: 64
+        user_agent:
+          type: string
+          maxLength: 512
+          description: The User-Agent of the request that reached a hosted MCP server
+        os:
+          type: string
+          maxLength: 64
+          description: Node's process.platform or Python's sys.platform, for example "darwin"
+        arch:
+          type: string
+          maxLength: 64
+    CreateLeaseRequest:
+      type: object
+      required: [template]
+      properties:
+        template:
+          type: string
+        os_version:
+          type: string
+          description: android-emulator, ios-simulator (the iOS version) and real devices only; default the catalog's first
+        ttl_seconds:
+          type: integer
+          minimum: 60
+          maximum: 21600
+          default: 1800
+          description: >-
+            At most the account's maximum lease length: 21600 s by default, 1800 s for a free account, or the plan's
+            own (MAX_EMBODY_SESSION_MINUTES) when shorter. Above it answers 400.
+        idle_timeout_seconds:
+          type: integer
+          minimum: 60
+          maximum: 21600
+          default: 600
+          description: Capped at ttl_seconds
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+          description: At most 1024 bytes of JSON
+        device:
+          type: string
+          maxLength: 64
+          description: Real devices and ios-simulator; a model or class, for example "iPhone 13" (ios-simulator default "iPhone 17 Pro")
+        app:
+          type: string
+          maxLength: 512
+          description: Real devices only; installed before ready. `lt://APP…` (app storage) or an https URL
+        enable:
+          type: array
+          items:
+            type: string
+          description: Real devices only; plug-ins (none in version 1)
+        region:
+          type: string
+          description: Optional; must be the service's region
+        reuse_if_exists:
+          type: boolean
+          description: Return a live lease with the same labels and template instead of creating one
+          x-status: proposed
+        client:
+          $ref: "#/components/schemas/LeaseClient"
+        name:
+          type: string
+          maxLength: 128
+          description: A short name for the session, shown on the dashboard; trimmed, empty means none
+        device_logs:
+          type: boolean
+          description: Real devices and the Android emulator only; capture the device's logs (logcat or iOS syslog) for the lease
+    ExtendLeaseRequest:
+      type: object
+      required: [seconds]
+      properties:
+        seconds:
+          type: integer
+          minimum: 1
+    Capability:
+      type: string
+      description: A toolbox route group a real phone reported at prepare; fold only on a foldable (an iPhone Duo)
+      enum: [screen, input, apps, ui, fold]
+    CapabilitySet:
+      type: object
+      x-status: proposed
+      description: What the lease's machine can do, for every template. The SDK derives it from the template until the service sends it.
+      required: [screen, input, tree, exec, files, apps, simulator, fold]
+      properties:
+        screen: {type: boolean}
+        input: {type: boolean}
+        tree: {type: boolean}
+        exec: {type: boolean}
+        files: {type: boolean}
+        apps:
+          type: string
+          enum: [exec, simulator-app, apk, url]
+          description: "exec: install through exec; simulator-app: a zipped .app into the iOS Simulator; apk: an .apk upload or https URL; url: an https URL or lt:// (at create, or through POST /v1/leases/{id}/apps/install)"
+        simulator: {type: boolean}
+        fold:
+          type: boolean
+          description: The phone folds (POST /posture with fold); only an iPhone Duo reports it. False when the toolbox did not report it.
+    Lease:
+      type: object
+      required: [id, state, template, region, created_at, seconds_left, ttl_seconds, idle_timeout_seconds, toolbox_url]
+      properties:
+        id:
+          $ref: "#/components/schemas/LeaseId"
+        state:
+          $ref: "#/components/schemas/LeaseState"
+        template:
+          type: string
+        os_version:
+          type: string
+        region:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        ready_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: Set while ready or recovering
+        seconds_left:
+          type: integer
+          description: The whole ttl_seconds until the lease is ready
+        waiting_reason:
+          type: string
+          description: Queued and provisioning only; what the lease waits for, when the service knows
+        queue_deadline:
+          type: string
+          format: date-time
+          description: Queued and provisioning only; when the lease ends `no_capacity` if no machine came free
+        reused:
+          type: boolean
+          description: Create only; the lease of an earlier create, found by its Idempotency-Key
+        last_activity_at:
+          type: string
+          format: date-time
+          description: GET only, while ready
+        ttl_seconds:
+          type: integer
+        idle_timeout_seconds:
+          type: integer
+        released_at:
+          type: string
+          format: date-time
+        release_reason:
+          $ref: "#/components/schemas/EndReason"
+          description: Why the lease ended (the benchmark's termination_reason); set on releasing, ended and failed leases
+        failure_reason:
+          type: string
+          description: A failed lease's failure message
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        toolbox_url:
+          type: string
+          format: uri
+          description: "`<public URL>/v1/leases/{id}/toolbox`; append the canonical toolbox path"
+        token:
+          type: string
+          description: Lease token (`ltl_…`) for the toolbox; only on create and GET of a ready lease. Scoped to this lease.
+        device:
+          type: string
+          description: Real devices only
+        capabilities:
+          type: array
+          description: Real devices only, today
+          items:
+            $ref: "#/components/schemas/Capability"
+        unusable_seconds:
+          type: integer
+          description: Real devices only; time spent recovering, not billed
+        capability_set:
+          $ref: "#/components/schemas/CapabilitySet"
+        network:
+          $ref: "#/components/schemas/NetworkPlan"
+        resolution:
+          oneOf:
+            - $ref: "#/components/schemas/Resolution"
+            - type: "null"
+          description: The screen size once ready, points on an iPhone and pixels on Android; null or absent when unknown (VMs, before ready)
+        client:
+          $ref: "#/components/schemas/LeaseClient"
+        name:
+          type: string
+        device_logs:
+          type: boolean
+          description: The lease captures the device's logs
+        simulator:
+          $ref: "#/components/schemas/LeaseSimulator"
+        recordings:
+          type: array
+          description: The screen recordings the lease kept, oldest first
+          items:
+            $ref: "#/components/schemas/Recording"
+        extensions:
+          type: array
+          description: Each extend of the lease, oldest first
+          items:
+            $ref: "#/components/schemas/LeaseExtension"
+        viewer_url:
+          type: string
+          format: uri
+          description: View-only live view, 1 h TTL
+          x-status: proposed
+    StartRecordingRequest:
+      type: object
+      properties:
+        view:
+          type: string
+          enum: [screen, simulator]
+          description: "`screen` (default) records the whole screen; `simulator` a macOS lease's booted iOS Simulator alone"
+    InstallAppRequest:
+      type: object
+      required: [source]
+      properties:
+        source:
+          type: string
+          description: "`lt://APP…` (the caller's app storage) or an https URL to an .apk or .ipa"
+    LeaseAppInstalled:
+      type: object
+      required: [app_id, source]
+      properties:
+        app_id:
+          type: string
+          description: The installed package name or bundle ID
+        source:
+          type: string
+          description: The source as given
+    RecordingStarted:
+      type: object
+      required: [view, started_at]
+      properties:
+        view:
+          type: string
+          enum: [screen, simulator]
+        started_at:
+          type: string
+          format: date-time
+    LeaseExtension:
+      type: object
+      description: One extend of a lease
+      required: [at, seconds, expires_at]
+      properties:
+        at:
+          type: string
+          format: date-time
+        seconds:
+          type: integer
+          description: The seconds asked for
+        expires_at:
+          type: string
+          format: date-time
+          description: The expiry the extend gave
+    ActivityEntry:
+      type: object
+      description: One toolbox call on the lease, a line of its activity log
+      properties:
+        time:
+          type: string
+          format: date-time
+        method:
+          type: string
+          example: POST
+        path:
+          type: string
+          description: The toolbox route, without its /toolbox/v1 prefix
+          example: /input
+        status:
+          type: integer
+          description: The toolbox's HTTP status
+        duration_ms:
+          type: integer
+        detail:
+          type: object
+          additionalProperties: true
+          description: The call's recorded fields (action, x, y, command, path, url, …); secrets redacted, typed text as its length
+        truncated:
+          type: boolean
+          description: The log reached its size cap here; later calls are not recorded
+    Recording:
+      type: object
+      description: A screen recording the lease kept (an MP4 in the service's bucket)
+      required: [name, started_at, seconds, size_bytes, saved_at, url]
+      properties:
+        name:
+          type: string
+          example: recording-20261209T101500Z.mp4
+        started_at:
+          type: string
+          format: date-time
+        seconds:
+          type: number
+          description: The video's length
+        size_bytes:
+          type: integer
+        saved_at:
+          type: string
+          format: date-time
+        url:
+          type: string
+          format: uri
+          description: Downloads the MP4 with the same credentials as the rest of the API
+    LeaseSimulator:
+      type: object
+      description: |
+        An ios-simulator lease's iOS Simulator: the device and iOS version asked for, then, once ready, the booted
+        one's name, version and UDID. The lease's template is the macOS template it runs on.
+      required: [os_version]
+      properties:
+        device: {type: string}
+        os_version: {type: string}
+        udid:
+          type: string
+          description: Set once the lease is ready; the Simulator is booted and takes input
+    Resolution:
+      type: object
+      required: [width, height]
+      properties:
+        width: {type: integer}
+        height: {type: integer}
+    NetworkPlan:
+      type: object
+      description: The lease's network plan, fixed at create from its org's plan
+      x-status: proposed
+      required: [paid, limit_mbps, quota_bytes]
+      properties:
+        paid:
+          type: boolean
+        limit_mbps:
+          type: integer
+          description: The rate each way, in Mbit/s
+        quota_bytes:
+          type: integer
+          description: The internet bytes this one lease may move, received and sent together; the machine stops its internet traffic there
+    MetricMinute:
+      type: object
+      required: [minute, samples, cpu_max_pct, mem_max_bytes, mem_total_bytes, net_rx_bytes, net_tx_bytes, net_rx_peak_bps, net_tx_peak_bps, net_source]
+      properties:
+        minute:
+          type: string
+          format: date-time
+        samples:
+          type: integer
+          description: 5-second samples behind the minute; under 12 is a partial minute or a gap
+        cpu_max_pct:
+          type: number
+        mem_max_bytes:
+          type: integer
+        mem_total_bytes:
+          type: integer
+        net_rx_bytes:
+          type: integer
+        net_tx_bytes:
+          type: integer
+        net_rx_peak_bps:
+          type: integer
+          description: The minute's highest 5-second receive rate, bits per second
+        net_tx_peak_bps:
+          type: integer
+          description: The minute's highest 5-second send rate, bits per second
+        net_source:
+          type: string
+          enum: [interface, lease]
+          description: "`lease`: the lease's own internet traffic; `interface`: the machine's interfaces, toolbox traffic included"
+    LeaseMetrics:
+      type: object
+      x-status: proposed
+      required: [lease_id, machine_kind, interval_seconds, complete, minutes]
+      properties:
+        lease_id:
+          $ref: "#/components/schemas/LeaseId"
+        machine_kind:
+          type: string
+        interval_seconds:
+          type: integer
+        complete:
+          type: boolean
+          description: The lease has ended and its last minute is written
+        quota_bytes:
+          type: integer
+          description: The lease's internet quota (its network plan's quota_bytes); absent for a lease without one
+        used_bytes:
+          type: integer
+          description: The internet bytes the machine's network limit has counted against the quota, received and sent, since the machine was prepared (whatever page this is)
+        remaining_bytes:
+          type: integer
+          description: What is left of the quota; at 0 the machine has no internet
+        minutes:
+          type: array
+          items:
+            $ref: "#/components/schemas/MetricMinute"
+        next:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: The `from` of the next page, or null
+    LeaseList:
+      type: object
+      required: [leases]
+      properties:
+        leases:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lease"
+        next_before:
+          type: string

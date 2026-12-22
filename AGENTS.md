@@ -40,6 +40,7 @@ With the TestMu Embody MCP server connected, call `browser_endpoint {os?}` to ge
 | Transport | Streamable HTTP (stateless). STDIO through `npx -y @testmuai/embody mcp` (or `mcp-remote`) only for clients without remote HTTP support |
 | One-command setup | `npx @testmuai/embody`: adds the server to every client it finds and installs the skills ([npm](https://www.npmjs.com/package/@testmuai/embody)) |
 | Skills only | `npx @testmuai/embody-skill`, or `npx @testmuai/embody --no-mcp` |
+| From code or CI | `npm install @testmuai/embody-sdk` (TypeScript): the same leases without an MCP client ([`sdk/`](sdk/README.md)) |
 | Auth | OAuth (TestMu AI account), or `Authorization: Basic base64(username:access_key)` for CI |
 | Billing | TestMu AI credits for the time a machine is held; machine plans. `credits_balance` and `guide {topic: "credits"}` have the balance and the rates |
 | Not this | `mcp.lambdatest.com`, the TestMu AI MCP server for test data. To drive a machine, use TestMu Embody |
