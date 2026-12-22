@@ -17,6 +17,7 @@ For web-only work, the [browser skill](.agents/skills/embody-browser/SKILL.md) c
 | Get it | |
 |---|---|
 | npm | [`@testmuai/embody`](https://www.npmjs.com/package/@testmuai/embody): `npx @testmuai/embody` adds the MCP server to your AI clients and installs the skills |
+| SDK | [`@testmuai/embody-sdk`](https://www.npmjs.com/package/@testmuai/embody-sdk): lease and drive machines from your own code or CI (TypeScript, [`sdk/`](sdk/README.md)) |
 | Skills | `embody` (machines) and `embody-browser` (cloud Chrome): `npx @testmuai/embody --no-mcp`, or `npx skills add LambdaTest/embody` ([more ways](#install-the-skills)) |
 | Marketplace | [TestMu Embody on the TestMu AI marketplace](https://www.testmuai.com/marketplace/embody/) |
 | MCP Registry | `com.testmuai/embody`, hosted at `https://embody-mcp.lambdatest.com/mcp` |

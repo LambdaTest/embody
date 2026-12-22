@@ -1,0 +1,1085 @@
+{
+  "version": 1,
+  "defaults": {
+    "fake": { "timings": { "queueMs": 10, "provisionMs": 40 }, "recoveringRetryAfter": "0" },
+    "client": { "user": "alice", "retry": { "base_delay_ms": 5, "max_delay_ms": 50 } }
+  },
+  "scenarios": [
+    {
+      "name": "auth/basic-credentials-list-templates",
+      "steps": [
+        { "do": "templates", "expect": { "result": { "templates": { "$contains": "real-ios" }, "versions": { "android-emulator": ["15", "14"] } } } }
+      ]
+    },
+    {
+      "name": "auth/wrong-access-key-is-unauthorized",
+      "steps": [
+        { "do": "client.new", "args": { "user": "alice", "access_key": "wrong" } },
+        { "do": "templates", "expect": { "error": { "code": "UNAUTHORIZED", "status": 401, "next_step": { "$match": "base64" } } } }
+      ]
+    },
+    {
+      "name": "auth/no-credentials-before-any-request",
+      "steps": [{ "do": "client.new", "args": { "auth": "none" }, "expect": { "error": { "code": "NO_CREDENTIALS" } } }]
+    },
+    {
+      "name": "auth/agent-key-as-bearer",
+      "steps": [
+        { "do": "client.new", "args": { "token": "agent-key:alice" } },
+        { "do": "templates", "expect": { "result": { "templates": { "$contains": "ubuntu" } } } },
+        { "do": "client.new", "args": { "token": "lta_unknown" } },
+        { "do": "templates", "expect": { "error": { "code": "UNAUTHORIZED" } } }
+      ]
+    },
+    {
+      "name": "auth/credentials-from-environment",
+      "steps": [
+        { "do": "client.new", "args": { "auth": "env" } },
+        { "do": "templates", "expect": { "result": { "templates": { "$contains": "ubuntu" } } } }
+      ]
+    },
+    {
+      "name": "auth/toolbox-gets-only-the-lease-token-fetched-once-for-a-listed-lease",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "leases.list", "as": "listed", "args": { "id": "{{l}}" }, "expect": { "result": { "lease_ids": { "$contains": "{{l}}" } } } },
+        { "do": "fake.mark" },
+        { "do": "screen.size", "lease": "listed", "expect": { "result": { "width": 1920, "height": 1080 } } },
+        { "do": "check.requests", "args": { "method": "GET", "path": "/v1/leases/{{l}}" }, "expect": { "result": { "count": 1 } } },
+        { "do": "check.requests", "args": { "path": "/v1/leases/{{l}}/toolbox/screen" }, "expect": { "result": { "count": 1, "credentials": ["lease_token"] } } }
+      ]
+    },
+    {
+      "name": "auth/no-token-yet-is-not-ready-without-a-toolbox-request",
+      "fake": { "timings": { "queueMs": 5000, "provisionMs": 5000 } },
+      "steps": [
+        { "do": "leases.create", "as": "q", "args": { "template": "ubuntu", "wait": false } },
+        { "do": "fake.mark" },
+        {
+          "do": "screen.size",
+          "lease": "q",
+          "expect": { "error": { "code": "LEASE_NOT_READY", "next_step": { "$match": "waitUntilReady|leases\\.get" }, "details": { "lease_id": "{{q}}" } } }
+        },
+        { "do": "check.requests", "args": { "path": "/v1/leases/{{q}}/toolbox/screen" }, "expect": { "result": { "count": 0 } } }
+      ]
+    },
+    {
+      "name": "create/waits-until-ready-with-lease-token",
+      "steps": [
+        {
+          "do": "leases.create",
+          "args": { "template": "ubuntu", "track_progress": true },
+          "expect": { "result": { "state": "ready", "kind": "linux", "token": { "$match": "^ltl_" }, "progress": { "$min_len": 2, "$last": "ready" } } }
+        }
+      ]
+    },
+    {
+      "name": "create/retries-lost-response-with-same-idempotency-key",
+      "steps": [
+        { "do": "fake.mark" },
+        { "do": "fake.inject", "args": { "method": "POST", "path": "/v1/leases", "drop": "after" } },
+        { "do": "leases.create", "as": "l", "args": { "template": "android-emulator", "wait": false } },
+        { "do": "check.lease_count", "expect": { "result": { "created": 1 } } },
+        { "do": "check.requests", "args": { "method": "POST", "path": "/v1/leases" }, "expect": { "result": { "count": 2, "same_idempotency_key": true } } },
+        { "do": "check.fake_lease", "lease": "l", "expect": { "result": { "id": "{{l}}" } } }
+      ]
+    },
+    {
+      "name": "create/reused-key-with-other-parameters-is-refused",
+      "fake": { "idempotencyMismatch": true },
+      "steps": [
+        { "do": "leases.create", "args": { "template": "ubuntu", "idempotency_key": "reused-key", "wait": false } },
+        {
+          "do": "leases.create",
+          "args": { "template": "ubuntu", "ttl_seconds": 600, "idempotency_key": "reused-key", "wait": false },
+          "expect": { "error": { "code": "IDEMPOTENCY_MISMATCH", "status": 409, "details": { "idempotency_key": "reused-key" } } }
+        }
+      ]
+    },
+    {
+      "name": "create/reused-key-returns-the-first-lease",
+      "fake": { "idempotencyMismatch": false },
+      "steps": [
+        { "do": "leases.create", "as": "first", "args": { "template": "ubuntu", "idempotency_key": "same-key", "wait": false } },
+        { "do": "leases.create", "args": { "template": "ubuntu", "ttl_seconds": 600, "idempotency_key": "same-key", "wait": false }, "expect": { "result": { "id": "{{first}}" } } },
+        { "do": "check.lease_count", "expect": { "result": { "created": 1 } } }
+      ]
+    },
+    {
+      "name": "create/without-wait-returns-at-once",
+      "steps": [
+        {
+          "do": "leases.create",
+          "args": { "template": "real-android", "wait": false },
+          "expect": { "result": { "state": { "$one_of": ["queued", "provisioning"] }, "token": { "$absent": true } } }
+        }
+      ]
+    },
+    {
+      "name": "create/bounded-wait-returns-provisioning",
+      "fake": { "timings": { "queueMs": 0, "provisionMs": 1500 } },
+      "steps": [
+        {
+          "do": "leases.create",
+          "as": "mac",
+          "args": { "template": "macos-sequoia-xcode-16", "wait_timeout_ms": 300 },
+          "expect": { "result": { "state": "provisioning" }, "max_elapsed_ms": 1200 }
+        },
+        { "do": "lease.wait_until_ready", "lease": "mac", "args": { "timeout_ms": 5000 }, "expect": { "result": { "state": "ready" } } }
+      ]
+    },
+    {
+      "name": "create/setup-failure-names-the-reason",
+      "fake": { "failures": { "real-ios": "no_capacity" } },
+      "steps": [
+        {
+          "do": "leases.create",
+          "args": { "template": "real-ios" },
+          "expect": {
+            "error": {
+              "code": "LEASE_FAILED",
+              "message": { "$match": "no free machine" },
+              "details": { "release_reason": "no_capacity", "lease_id": { "$match": "^lse-real-ios-" }, "idempotency_key": { "$present": true } }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "billing/refusal-at-ready-names-the-reason",
+      "fake": { "failures": { "real-android": "billing_unavailable" } },
+      "steps": [
+        {
+          "do": "leases.create",
+          "args": { "template": "real-android" },
+          "expect": {
+            "error": {
+              "code": "LEASE_FAILED",
+              "message": { "$match": "billing is not available" },
+              "next_step": "create a new lease in a few seconds; if it ends billing_unavailable again, try another template or tell the person (billing is not set up for it)",
+              "details": { "release_reason": "billing_unavailable", "lease_id": { "$match": "^lse-real-android-" } }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "billing/create-refused-without-credits",
+      "steps": [
+        { "do": "fake.mark" },
+        {
+          "do": "fake.inject",
+          "args": {
+            "method": "POST",
+            "path_pattern": "^/v1/leases$",
+            "status": 402,
+            "body": { "error": "not enough credits: the organization has 0.00 credits available", "code": "INSUFFICIENT_CREDITS", "next_step": "add credits to the organization, then try again" }
+          }
+        },
+        {
+          "do": "leases.create",
+          "args": { "template": "ubuntu" },
+          "expect": {
+            "error": {
+              "code": "INSUFFICIENT_CREDITS",
+              "status": 402,
+              "next_step": "add credits to the organization, then try again",
+              "details": { "server_code": "INSUFFICIENT_CREDITS" }
+            }
+          }
+        },
+        { "do": "check.requests", "args": { "method": "POST", "path": "/v1/leases" }, "expect": { "result": { "count": 1 } } },
+        { "do": "check.lease_count", "expect": { "result": { "created": 0 } } }
+      ]
+    },
+    {
+      "name": "create/transient-error-during-wait-keeps-the-lease",
+      "fake": { "timings": { "queueMs": 0, "provisionMs": 2000 } },
+      "steps": [
+        { "do": "fake.mark" },
+        { "do": "fake.inject", "args": { "method": "GET", "path_pattern": "^/v1/leases/lse-", "status": 500, "body": { "error": "database is down" } } },
+        {
+          "do": "leases.create",
+          "args": { "template": "real-android", "idempotency_key": "server-error" },
+          "expect": {
+            "error": {
+              "code": "INTERNAL",
+              "status": 500,
+              "next_step": { "$match": "leases\\.get" },
+              "details": { "lease_id": { "$match": "^lse-real-android-" }, "idempotency_key": "server-error" }
+            }
+          }
+        },
+        { "do": "fake.inject", "args": { "method": "GET", "path_pattern": "^/v1/leases/lse-", "drop": "before", "times": 5 } },
+        {
+          "do": "leases.create",
+          "args": { "template": "real-android", "idempotency_key": "network" },
+          "expect": { "error": { "code": "NETWORK", "details": { "lease_id": { "$present": true }, "idempotency_key": "network" } } }
+        },
+        { "do": "check.lease_count", "expect": { "result": { "created": 2, "states": [{ "$one_of": ["queued", "provisioning", "ready"] }, { "$one_of": ["queued", "provisioning", "ready"] }] } } },
+        { "do": "client.active_leases", "expect": { "result": { "count": 2 } } }
+      ]
+    },
+    {
+      "name": "create/lasting-error-or-abandoned-wait-releases-the-lease",
+      "fake": { "timings": { "queueMs": 5000, "provisionMs": 5000 } },
+      "steps": [
+        { "do": "fake.mark" },
+        { "do": "fake.inject", "args": { "method": "GET", "path_pattern": "^/v1/leases/lse-", "status": 401, "body": { "error": "unknown API key" } } },
+        { "do": "leases.create", "args": { "template": "real-android" }, "expect": { "error": { "code": "UNAUTHORIZED", "details": { "lease_id": { "$present": true } } } } },
+        {
+          "do": "leases.create",
+          "args": { "template": "real-android", "idempotency_key": "abandoned", "abort_after_ms": 100 },
+          "expect": { "error": { "code": "TIMEOUT", "details": { "lease_id": { "$present": true }, "idempotency_key": "abandoned" } } }
+        },
+        { "do": "check.lease_count", "expect": { "result": { "created": 2, "states": ["ended", "ended"] } } },
+        { "do": "client.active_leases", "expect": { "result": { "count": 0 } } }
+      ]
+    },
+    {
+      "name": "create/unknown-template-is-invalid",
+      "steps": [{ "do": "leases.create", "args": { "template": "windows-11" }, "expect": { "error": { "code": "INVALID_ARGUMENT", "status": 400 } } }]
+    },
+    {
+      "name": "retries/lease-api-on-503-recovering-and-429",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        {
+          "do": "fake.inject",
+          "args": { "path": "/v1/leases/{{l}}", "status": 503, "body": { "error": "recovering", "code": "LEASE_RECOVERING" }, "headers": { "retry-after": "0" }, "times": 2 }
+        },
+        { "do": "fake.inject", "args": { "path": "/v1/templates", "status": 429, "body": { "error": "too many" }, "headers": { "retry-after": "0" } } },
+        { "do": "lease.refresh", "lease": "l", "expect": { "result": { "state": "ready" } } },
+        { "do": "templates", "expect": { "result": { "templates": { "$contains": "ubuntu" } } } }
+      ]
+    },
+    {
+      "name": "retries/toolbox-while-phone-recovers-then-reports-it",
+      "steps": [
+        { "do": "leases.create", "as": "p", "args": { "template": "real-android" } },
+        {
+          "do": "fake.inject",
+          "args": { "path": "/v1/leases/{{p}}/toolbox/screen", "status": 503, "body": { "error": "recovering", "code": "LEASE_RECOVERING" }, "headers": { "retry-after": "0" }, "times": 2 }
+        },
+        { "do": "screen.size", "lease": "p", "expect": { "result": { "width": 1080, "height": 2340 } } },
+        { "do": "fake.recovering", "lease": "p", "args": { "ms": 60000 } },
+        {
+          "do": "screen.size",
+          "lease": "p",
+          "expect": { "error": { "code": "LEASE_RECOVERING", "status": 503, "next_step": { "$match": "retry" }, "details": { "retry_after_seconds": 0 } } }
+        }
+      ]
+    },
+    {
+      "name": "retries/exec-is-not-resent-after-lost-response",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "fake.inject", "args": { "path": "/v1/leases/{{l}}/toolbox/exec", "drop": "after" } },
+        { "do": "process.exec", "lease": "l", "args": { "command": "echo once" }, "expect": { "error": { "code": "NETWORK" } } },
+        { "do": "check.machine_calls", "lease": "l", "args": { "path": "/exec" }, "expect": { "result": { "count": 1 } } }
+      ]
+    },
+    {
+      "name": "retries/read-cut-off-mid-body-is-resent-exec-is-not",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "fake.mark" },
+        { "do": "fake.inject", "args": { "method": "GET", "path": "/v1/leases/{{l}}", "drop": "mid_body" } },
+        { "do": "lease.refresh", "lease": "l", "expect": { "result": { "state": "ready" } } },
+        { "do": "check.requests", "args": { "method": "GET", "path": "/v1/leases/{{l}}" }, "expect": { "result": { "count": 2 } } },
+        { "do": "fake.inject", "args": { "path": "/v1/leases/{{l}}/toolbox/exec", "drop": "mid_body" } },
+        { "do": "process.exec", "lease": "l", "args": { "command": "echo once" }, "expect": { "error": { "code": "NETWORK" } } },
+        { "do": "check.machine_calls", "lease": "l", "args": { "path": "/exec", "since_mark": true }, "expect": { "result": { "count": 1 } } }
+      ]
+    },
+    {
+      "name": "retries/body-stalled-past-the-timeout-is-timeout",
+      "fake": {},
+      "steps": [
+        { "do": "client.new", "args": { "user": "alice", "timeout_ms": 300 } },
+        { "do": "fake.inject", "args": { "path": "/v1/templates", "stallBodyMs": 1000 } },
+        { "do": "templates", "expect": { "error": { "code": "TIMEOUT", "message": { "$match": "list templates" } } } }
+      ]
+    },
+    {
+      "name": "retries/release-without-an-answer-is-asked-once-more",
+      "steps": [
+        { "do": "client.new", "args": { "user": "alice", "timeout_ms": 300 } },
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "fake.mark" },
+        { "do": "fake.inject", "args": { "method": "DELETE", "path": "/v1/leases/{{l}}", "delayMs": 1000 } },
+        { "do": "lease.release", "lease": "l", "expect": { "result": { "state": "ended", "release_reason": "user" } } },
+        { "do": "check.requests", "args": { "method": "DELETE", "path": "/v1/leases/{{l}}" }, "expect": { "result": { "count": 2 } } }
+      ]
+    },
+    {
+      "name": "create/wait-survives-a-lease-read-cut-off-mid-body",
+      "fake": { "timings": { "queueMs": 0, "provisionMs": 300 } },
+      "steps": [
+        { "do": "fake.inject", "args": { "method": "GET", "path_pattern": "^/v1/leases/lse-", "drop": "mid_body" } },
+        { "do": "leases.create", "as": "p", "args": { "template": "real-android" }, "expect": { "result": { "state": "ready" } } },
+        { "do": "check.fake_lease", "lease": "p", "expect": { "result": { "state": "ready" } } }
+      ]
+    },
+    {
+      "name": "lifecycle/get-list-extend-release",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu", "ttl_seconds": 600 } },
+        { "do": "leases.get", "lease": "l", "expect": { "result": { "id": "{{l}}" } } },
+        { "do": "leases.list", "expect": { "result": { "lease_ids": { "$contains": "{{l}}" } } } },
+        { "do": "lease.extend", "lease": "l", "args": { "seconds": 300 }, "expect": { "result": { "expiry_moved_ms": 300000, "token": { "$present": true } } } },
+        { "do": "lease.release", "lease": "l", "expect": { "result": { "state": "ended", "release_reason": "user" } } },
+        { "do": "client.active_leases", "expect": { "result": { "count": 0 } } },
+        { "do": "screen.size", "lease": "l", "expect": { "error": { "code": "LEASE_ENDED", "details": { "release_reason": "user" } } } }
+      ]
+    },
+    {
+      "name": "lifecycle/metrics",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "leases.metrics", "lease": "l", "expect": { "result": { "lease_id": "{{l}}", "interval_seconds": 60, "complete": false } } },
+        { "do": "lease.release", "lease": "l" },
+        { "do": "leases.metrics", "lease": "l", "expect": { "result": { "complete": true } } }
+      ]
+    },
+    {
+      "name": "activity/live-while-ready-and-kept-once-ended",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "process.exec", "lease": "l", "args": { "command": "echo hi" } },
+        { "do": "lease.activity", "lease": "l", "expect": { "result": { "entries": [{ "method": "POST", "path": "/exec", "status": 200, "detail": { "command": "echo hi" } }], "next_offset": { "$present": true } } } },
+        { "do": "process.exec", "lease": "l", "args": { "command": "echo again" } },
+        { "do": "lease.activity", "lease": "l", "args": { "offset": 10000000 }, "expect": { "result": { "entries": { "$len": 0 } } } },
+        { "do": "lease.release", "lease": "l" },
+        { "do": "lease.activity", "lease": "l", "expect": { "result": { "entries": { "$len": 2 } } } }
+      ]
+    },
+    {
+      "name": "recording/start-stop-and-keep",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "lease.start_recording", "lease": "l", "expect": { "result": { "view": "screen", "started_at": { "$present": true } } } },
+        { "do": "lease.start_recording", "lease": "l", "expect": { "error": { "code": "RECORDING_IN_PROGRESS", "status": 409 } } },
+        { "do": "lease.stop_recording", "lease": "l", "expect": { "result": { "name": { "$match": "^recording-[0-9]{8}T[0-9]{6}Z\\.mp4$" }, "url": { "$match": "/v1/leases/{{l}}/recordings/recording-" }, "size_bytes": 24 } } },
+        { "do": "lease.refresh", "lease": "l", "expect": { "result": { "recordings": { "$len": 1 } } } },
+        { "do": "lease.stop_recording", "lease": "l", "expect": { "error": { "code": "RECORDING_NOT_FOUND", "status": 404 } } },
+        { "do": "leases.create", "as": "phone", "args": { "template": "real-android" } },
+        { "do": "lease.start_recording", "lease": "phone", "args": { "view": "simulator" }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "lease.start_recording", "lease": "phone", "expect": { "result": { "view": "screen" } } },
+        { "do": "lease.stop_recording", "lease": "phone", "expect": { "result": { "url": { "$match": "/v1/leases/{{phone}}/recordings/recording-" } } } },
+        { "do": "lease.refresh", "lease": "phone", "expect": { "result": { "recordings": { "$len": 1 } } } }
+      ]
+    },
+    {
+      "name": "lifecycle/expiry-is-named-on-the-next-call",
+      "steps": [
+        { "do": "leases.create", "as": "e", "args": { "template": "android-emulator" } },
+        { "do": "fake.expire", "lease": "e" },
+        {
+          "do": "input.tap",
+          "lease": "e",
+          "args": { "x": 10, "y": 10 },
+          "expect": { "error": { "code": "LEASE_ENDED", "details": { "release_reason": "expired" }, "next_step": { "$match": "(?i)extend" } } }
+        }
+      ]
+    },
+    {
+      "name": "lifecycle/proxy-expiry-before-the-sweeper-is-lease-ended",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "fake.inject", "args": { "path": "/v1/leases/{{l}}/toolbox/screen", "status": 409, "body": { "error": "lease has expired", "next_step": "create a new lease" } } },
+        { "do": "screen.size", "lease": "l", "expect": { "error": { "code": "LEASE_ENDED", "details": { "release_reason": "expired", "lease_id": "{{l}}" } } } }
+      ]
+    },
+    {
+      "name": "lifecycle/idle-is-named-on-the-next-call",
+      "fake": {},
+      "steps": [
+        { "do": "leases.create", "as": "i", "args": { "template": "ubuntu", "idle_timeout_seconds": 120 } },
+        { "do": "fake.advance", "args": { "ms": 121000 } },
+        { "do": "screen.screenshot", "lease": "i", "expect": { "error": { "code": "LEASE_ENDED", "details": { "release_reason": "idle" } } } }
+      ]
+    },
+    {
+      "name": "lifecycle/extend-refused-while-not-ready",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu", "wait": false } },
+        { "do": "lease.extend", "lease": "l", "args": { "seconds": 60 }, "expect": { "error": { "code": "CONFLICT", "status": 409 } } }
+      ]
+    },
+    {
+      "name": "billing/create-billing-unavailable-surfaces-with-its-code-after-resends",
+      "fake": {},
+      "steps": [
+        { "do": "fake.mark" },
+        {
+          "do": "fake.inject",
+          "args": {
+            "method": "POST",
+            "path_pattern": "^/v1/leases$",
+            "status": 503,
+            "body": { "error": "billing is unavailable", "code": "BILLING_UNAVAILABLE", "next_step": "retry in a few seconds" },
+            "headers": { "retry-after": "0" },
+            "times": 20
+          }
+        },
+        {
+          "do": "leases.create",
+          "args": { "template": "ubuntu" },
+          "expect": { "error": { "code": "BILLING_UNAVAILABLE", "status": 503, "next_step": "retry in a few seconds", "details": { "server_code": "BILLING_UNAVAILABLE" } } }
+        },
+        { "do": "check.requests", "args": { "method": "POST", "path": "/v1/leases" }, "expect": { "result": { "count": 5, "same_idempotency_key": true } } },
+        { "do": "check.lease_count", "expect": { "result": { "created": 0 } } }
+      ]
+    },
+    {
+      "name": "billing/credits-exhausted-ends-the-lease-and-toolbox-calls-answer-402",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "fake.exhaust_credits", "lease": "l" },
+        {
+          "do": "screen.size",
+          "lease": "l",
+          "expect": {
+            "error": {
+              "code": "INSUFFICIENT_CREDITS",
+              "status": 402,
+              "message": { "$match": "credits ran out" },
+              "next_step": "add credits to the LambdaTest account, then create a new lease",
+              "details": { "server_code": "INSUFFICIENT_CREDITS", "release_reason": "credits_exhausted", "lease_id": "{{l}}" }
+            }
+          }
+        },
+        { "do": "lease.refresh", "lease": "l", "expect": { "result": { "state": "ended", "release_reason": "credits_exhausted", "token": { "$absent": true } } } },
+        {
+          "do": "screen.size",
+          "lease": "l",
+          "expect": {
+            "error": {
+              "code": "LEASE_ENDED",
+              "next_step": "add credits to the LambdaTest account, then create a new lease",
+              "details": { "release_reason": "credits_exhausted", "lease_id": "{{l}}" }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "billing/toolbox-402-without-a-code-leaves-the-lease-alone",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "fake.inject", "args": { "path": "/v1/leases/{{l}}/toolbox/", "status": 402, "body": { "error": "payment required" } } },
+        { "do": "screen.size", "lease": "l", "expect": { "error": { "code": "INSUFFICIENT_CREDITS", "status": 402 } } },
+        { "do": "screen.size", "lease": "l", "expect": { "result": { "width": 1920, "height": 1080 } } }
+      ]
+    },
+    {
+      "name": "lifecycle/close-releases-and-release-all-releases-the-rest",
+      "steps": [
+        { "do": "leases.create", "as": "closed", "args": { "template": "ubuntu" } },
+        { "do": "lease.close", "lease": "closed" },
+        { "do": "check.fake_lease", "lease": "closed", "expect": { "result": { "state": "ended" } } },
+        { "do": "leases.create", "as": "left", "args": { "template": "android-emulator" } },
+        { "do": "client.active_leases", "expect": { "result": { "count": 1 } } },
+        { "do": "client.release_all" },
+        { "do": "check.fake_lease", "lease": "left", "expect": { "result": { "state": "ended" } } }
+      ]
+    },
+    {
+      "name": "lnrc/desktop-input-mapping",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "input.tap", "lease": "l", "args": { "x": 100, "y": 200 } },
+        { "do": "input.double_tap", "lease": "l", "args": { "x": 5, "y": 6 } },
+        { "do": "input.right_click", "lease": "l", "args": { "x": 7, "y": 8 } },
+        { "do": "input.scroll", "lease": "l", "args": { "x": 10, "y": 20, "amount": -3 } },
+        { "do": "input.key", "lease": "l", "args": { "key": "ctrl+s" } },
+        {
+          "do": "check.machine_calls",
+          "lease": "l",
+          "args": { "path": "/input" },
+          "expect": {
+            "result": {
+              "bodies": { "$exact": [
+                { "action": "click", "x": 100, "y": 200 },
+                { "action": "double_click", "x": 5, "y": 6 },
+                { "action": "right_click", "x": 7, "y": 8 },
+                { "action": "scroll", "x": 10, "y": 20, "amount": -3 },
+                { "action": "key", "keys": "ctrl+s" }
+              ] }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "lnrc/typing-splits-at-200-characters",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "input.type", "lease": "l", "args": { "text": { "$repeat": "é", "times": 2500 } } },
+        {
+          "do": "check.typed",
+          "lease": "l",
+          "args": { "path": "/input" },
+          "expect": {
+            "result": {
+              "char_lengths": [200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 100],
+              "joined": { "$repeat": "é", "times": 2500 }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "lnrc/typing-waits-about-60-ms-a-character-past-the-client-timeout",
+      "fake": { "timings": { "queueMs": 0, "provisionMs": 10, "typeMsPerCharacter": 3 } },
+      "steps": [
+        { "do": "client.new", "args": { "user": "alice", "timeout_ms": 300 } },
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "input.type", "lease": "l", "args": { "text": { "$repeat": "a", "times": 300 } } },
+        { "do": "check.typed", "lease": "l", "args": { "path": "/input" }, "expect": { "result": { "char_lengths": [200, 100] } } }
+      ]
+    },
+    {
+      "name": "input/fractional-coordinates-are-rounded-for-every-dialect",
+      "steps": [
+        { "do": "leases.create", "as": "u", "args": { "template": "ubuntu" } },
+        { "do": "leases.create", "as": "e", "args": { "template": "android-emulator" } },
+        { "do": "leases.create", "as": "p", "args": { "template": "real-android" } },
+        { "do": "fake.mark" },
+        { "do": "input.tap", "lease": "u", "args": { "x": 10.6, "y": 20.4 } },
+        { "do": "input.scroll", "lease": "u", "args": { "x": 10.5, "y": 20.2, "amount": 2.7 } },
+        { "do": "input.swipe", "lease": "e", "args": { "x": 1.5, "y": 2.4, "x2": 3.4, "y2": 4.6, "duration_ms": 250.7 } },
+        { "do": "input.swipe", "lease": "p", "args": { "x": 1.5, "y": 2.4, "x2": 3.4, "y2": 4.6, "duration_ms": 99.5 } },
+        { "do": "ui.act", "lease": "p", "args": { "steps": [{ "tap_xy": [10.4, 20.6] }, { "swipe": [1.5, 2.4, 3.4, 4.6, 99.5] }] } },
+        {
+          "do": "check.machine_calls",
+          "lease": "u",
+          "args": { "path": "/input", "since_mark": true },
+          "expect": { "result": { "bodies": { "$exact": [{ "action": "click", "x": 11, "y": 20 }, { "action": "scroll", "x": 11, "y": 20, "amount": 3 }] } } }
+        },
+        {
+          "do": "check.machine_calls",
+          "lease": "e",
+          "args": { "path": "/input", "since_mark": true },
+          "expect": { "result": { "bodies": { "$exact": [{ "action": "swipe", "x": 2, "y": 2, "to_x": 3, "to_y": 5, "duration_ms": 251 }] } } }
+        },
+        {
+          "do": "check.machine_calls",
+          "lease": "p",
+          "args": { "path": "/input", "since_mark": true },
+          "expect": { "result": { "bodies": { "$exact": [{ "action": "swipe", "x": 2, "y": 2, "x2": 3, "y2": 5, "duration_ms": 100 }] } } }
+        },
+        {
+          "do": "check.machine_calls",
+          "lease": "p",
+          "args": { "path": "/ui/act", "since_mark": true },
+          "expect": { "result": { "bodies": [{ "steps": { "$exact": [{ "tap_xy": [10, 21] }, { "swipe": [2, 2, 3, 5, 100] }] } }] } }
+        }
+      ]
+    },
+    {
+      "name": "input/positive-amounts-and-durations-below-half-round-up-to-1",
+      "steps": [
+        { "do": "leases.create", "as": "u", "args": { "template": "ubuntu" } },
+        { "do": "leases.create", "as": "p", "args": { "template": "real-android" } },
+        { "do": "fake.mark" },
+        { "do": "input.scroll", "lease": "u", "args": { "x": 10, "y": 20, "amount": 0.3 } },
+        { "do": "input.long_press", "lease": "p", "args": { "x": 10, "y": 20, "duration_ms": 0.4 } },
+        { "do": "input.swipe", "lease": "p", "args": { "x": 1, "y": 2, "x2": 3, "y2": 4, "duration_ms": 0.2 } },
+        { "do": "ui.act", "lease": "p", "args": { "steps": [{ "swipe": [1, 2, 3, 4, 0.3] }] } },
+        {
+          "do": "check.machine_calls",
+          "lease": "u",
+          "args": { "path": "/input", "since_mark": true },
+          "expect": { "result": { "bodies": { "$exact": [{ "action": "scroll", "x": 10, "y": 20, "amount": 1 }] } } }
+        },
+        {
+          "do": "check.machine_calls",
+          "lease": "p",
+          "args": { "path": "/input", "since_mark": true },
+          "expect": {
+            "result": {
+              "bodies": {
+                "$exact": [
+                  { "action": "long_press", "x": 10, "y": 20, "duration_ms": 1 },
+                  { "action": "swipe", "x": 1, "y": 2, "x2": 3, "y2": 4, "duration_ms": 1 }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "do": "check.machine_calls",
+          "lease": "p",
+          "args": { "path": "/ui/act", "since_mark": true },
+          "expect": { "result": { "bodies": [{ "steps": { "$exact": [{ "swipe": [1, 2, 3, 4, 1] }] } }] } }
+        }
+      ]
+    },
+    {
+      "name": "lnrc/refuses-swipe-tree-simulator-and-apps-before-any-request",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "fake.mark" },
+        { "do": "input.swipe", "lease": "l", "args": { "x": 0, "y": 0, "x2": 10, "y2": 10 }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "ui.snapshot", "lease": "l", "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "simulator.list", "lease": "l", "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "apps.install", "lease": "l", "args": { "zip_bytes": 64, "filename": "tool.zip" }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "check.machine_calls", "lease": "l", "args": { "since_mark": true }, "expect": { "result": { "count": 0 } } }
+      ]
+    },
+    {
+      "name": "lnrc/swipe-is-a-drag-and-the-tree-comes-from-ui",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "macos-sequoia-xcode-16" } },
+        { "do": "fake.mark" },
+        { "do": "input.swipe", "lease": "l", "args": { "x": 10, "y": 20, "x2": 110, "y2": 220, "duration_ms": 800 } },
+        { "do": "check.machine_calls", "lease": "l", "args": { "since_mark": true, "path": "/input" }, "expect": { "result": { "bodies": [{ "action": "drag", "x": 10, "y": 20, "x2": 110, "y2": 220, "duration_ms": 800 }] } } },
+        { "do": "ui.snapshot", "lease": "l", "expect": { "result": { "refs": { "$min_len": 3 }, "text": { "$contains": "Button \"Go back\" #BackButton" } } } },
+        { "do": "check.machine_calls", "lease": "l", "args": { "since_mark": true, "path": "/ui" }, "expect": { "result": { "count": 1 } } }
+      ]
+    },
+    {
+      "name": "lnrc/exec-and-files",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        {
+          "do": "process.exec",
+          "lease": "l",
+          "args": { "command": "echo $GREETING && whoami", "env": { "GREETING": "hello" } },
+          "expect": { "result": { "exit_code": 0, "stdout": { "$match": "^hello\\nagent[0-9a-f]{10}\\n$" } } }
+        },
+        { "do": "process.exec", "lease": "l", "args": { "command": "nosuchcommand" }, "expect": { "result": { "exit_code": 127 } } },
+        { "do": "fs.write", "lease": "l", "args": { "path": "~/notes/a.txt", "text": "line one\n" } },
+        { "do": "fs.read", "lease": "l", "args": { "path": "~/notes/a.txt" }, "expect": { "result": { "text": "line one\n" } } },
+        { "do": "fs.list", "lease": "l", "args": { "path": "~/notes" }, "expect": { "result": { "entries": [{ "name": "a.txt", "size": 9, "is_dir": false }] } } },
+        { "do": "fs.read", "lease": "l", "args": { "path": "~/missing.txt" }, "expect": { "error": { "code": "NOT_FOUND" } } }
+      ]
+    },
+    {
+      "name": "lnrc/macos-look-keeps-the-screenshot-when-the-tree-fails",
+      "steps": [
+        { "do": "leases.create", "as": "m", "args": { "template": "macos-sequoia-xcode-16" } },
+        { "do": "fake.inject", "args": { "method": "GET", "path_pattern": "^/v1/leases/[^/]+/toolbox/ui$", "status": 404, "body": "404 page not found" } },
+        { "do": "lease.look", "lease": "m", "expect": { "result": { "width": 1280, "tree": { "$absent": true }, "tree_error": { "code": "NOT_FOUND" } } } },
+        { "do": "fake.inject", "args": { "method": "GET", "path_pattern": "^/v1/leases/[^/]+/toolbox/ui$", "status": 502, "body": { "error": "read the desktop's accessibility tree: signal: killed" } } },
+        { "do": "lease.look", "lease": "m", "expect": { "result": { "tree": { "$absent": true }, "tree_error": { "code": "MACHINE_UNREACHABLE", "message": { "$match": "accessibility tree" } } } } },
+        { "do": "lease.look", "lease": "m", "expect": { "result": { "tree": { "$present": true }, "tree_error": { "$absent": true } } } }
+      ]
+    },
+    {
+      "name": "lnrc/screenshot-and-look-with-scale",
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "screen.screenshot", "lease": "l", "expect": { "result": { "mime_type": "image/png", "width": 1920, "height": 1080 } } },
+        { "do": "lease.look", "lease": "l", "expect": { "result": { "width": 1280, "scale": 1.5, "tree": { "$absent": true } } } }
+      ]
+    },
+    {
+      "name": "lnrc/not-prepared-409-is-waited-out",
+      "fake": { "timings": { "queueMs": 0, "provisionMs": 10, "prepareDelayMs": 300 } },
+      "steps": [
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "process.exec", "lease": "l", "args": { "command": "echo ready" }, "expect": { "result": { "stdout": "ready\n" } } },
+        { "do": "check.machine_calls", "lease": "l", "args": { "path": "/exec" }, "expect": { "result": { "count": { "$gte": 2 } } } }
+      ]
+    },
+    {
+      "name": "lnrc/never-prepared-gives-up-with-lease-not-ready",
+      "fake": { "timings": { "queueMs": 0, "provisionMs": 10, "prepareDelayMs": 300 } },
+      "steps": [
+        { "do": "client.new", "args": { "user": "alice", "not_ready_timeout_ms": 200 } },
+        { "do": "leases.create", "as": "l", "args": { "template": "ubuntu" } },
+        { "do": "fake.never_prepare", "lease": "l" },
+        { "do": "screen.size", "lease": "l", "expect": { "error": { "code": "LEASE_NOT_READY", "details": { "lease_id": "{{l}}" } } } }
+      ]
+    },
+    {
+      "name": "simulator/allowed-versions-and-refusal-with-allowed-list",
+      "steps": [
+        { "do": "leases.create", "as": "mac", "args": { "template": "macos-sequoia-xcode-16" } },
+        { "do": "simulator.list", "lease": "mac", "expect": { "result": { "$len": 2, "$contains_all": [{ "os_version": "26.0" }, { "os_version": "18.4" }] } } },
+        { "do": "simulator.boot", "lease": "mac", "args": { "os_version": "17.0" }, "expect": { "error": { "code": "UNAUTHORIZED", "details": { "allowed": ["26.0", "18.4"] } } } }
+      ]
+    },
+    {
+      "name": "simulator/screenshot-before-boot-says-boot",
+      "steps": [
+        { "do": "leases.create", "as": "mac", "args": { "template": "macos-sequoia-xcode-16" } },
+        { "do": "screen.screenshot", "lease": "mac", "args": { "target": "simulator" }, "expect": { "error": { "code": "CONFLICT", "next_step": { "$match": "boot" } } } }
+      ]
+    },
+    {
+      "name": "simulator/boot-install-launch-and-drive-in-points",
+      "steps": [
+        { "do": "leases.create", "as": "mac", "args": { "template": "macos-sequoia-xcode-16" } },
+        { "do": "simulator.boot", "lease": "mac", "expect": { "result": { "name": "iPhone 17 Pro" } } },
+        { "do": "apps.install", "lease": "mac", "args": { "zip_bytes": 64, "filename": "MyApp.zip" }, "expect": { "result": { "app_id": "com.fake.myapp" } } },
+        { "do": "check.machine_calls", "lease": "mac", "args": { "path": "/sim/install" }, "expect": { "result": { "bodies": { "$exact": [{ "path": "~/agent-apps/MyApp.zip" }] } } } },
+        { "do": "apps.launch", "lease": "mac", "args": { "app_id": "com.fake.myapp" } },
+        { "do": "input.tap", "lease": "mac", "args": { "x": 100, "y": 200, "target": "simulator" } },
+        { "do": "input.swipe", "lease": "mac", "args": { "x": 200, "y": 700, "x2": 200, "y2": 300, "duration_ms": 250, "target": "simulator" } },
+        { "do": "input.type", "lease": "mac", "args": { "text": "hello", "target": "simulator" } },
+        { "do": "input.key", "lease": "mac", "args": { "key": "home", "target": "simulator" } },
+        {
+          "do": "check.machine_calls",
+          "lease": "mac",
+          "args": { "path": "/sim/input" },
+          "expect": {
+            "result": {
+              "bodies": { "$exact": [
+                { "action": "tap", "x": 100, "y": 200 },
+                { "action": "swipe", "x": 200, "y": 700, "to_x": 200, "to_y": 300, "duration_ms": 250 },
+                { "action": "type", "text": "hello" },
+                { "action": "button", "button": "home" }
+              ] }
+            }
+          }
+        },
+        {
+          "do": "lease.look",
+          "lease": "mac",
+          "args": { "target": "simulator" },
+          "expect": { "result": { "screen": { "width": 402, "height": 874 }, "width": 470, "height": { "$lte": 1024 }, "scale": { "$approx": 0.855319148936 } } }
+        }
+      ]
+    },
+    {
+      "name": "simulator/tree-from-sim-ui-numbered-as-refs-and-acted-on-in-points",
+      "steps": [
+        { "do": "leases.create", "as": "mac", "args": { "template": "macos-sequoia-xcode-16" } },
+        { "do": "ui.snapshot", "lease": "mac", "args": { "target": "simulator" }, "expect": { "error": { "code": "CONFLICT", "next_step": { "$match": "boot" } } } },
+        { "do": "simulator.boot", "lease": "mac" },
+        {
+          "do": "ui.snapshot",
+          "lease": "mac",
+          "args": { "target": "simulator" },
+          "expect": {
+            "result": {
+              "refs": [{}, {}, {}, { "ref": "@e4", "role": "Button", "text": "General", "id": "com.apple.settings.general", "bounds": [16, 380, 386, 433], "clickable": true, "editable": false }],
+              "text": { "$match": "@e2 SearchField \"Search\"" }
+            }
+          }
+        },
+        { "do": "fake.mark" },
+        { "do": "ui.act", "lease": "mac", "args": { "target": "simulator", "steps": [{ "tap_text": "General" }, { "fill": ["@e2", "wifi"] }, { "key": "home" }] }, "expect": { "result": { "ok": true } } },
+        {
+          "do": "check.machine_calls",
+          "lease": "mac",
+          "args": { "path": "/sim/input", "since_mark": true },
+          "expect": {
+            "result": {
+              "bodies": { "$exact": [
+                { "action": "tap", "x": 201, "y": 406 },
+                { "action": "tap", "x": 201, "y": 178 },
+                { "action": "type", "text": "wifi" },
+                { "action": "button", "button": "home" }
+              ] }
+            }
+          }
+        },
+        { "do": "ui.act", "lease": "mac", "args": { "target": "simulator", "steps": [{ "scroll": "down" }] }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE", "details": { "step": 0 } } } },
+        { "do": "ui.wait", "lease": "mac", "args": { "target": "simulator", "text": "Wi-Fi", "timeout_ms": 1000 }, "expect": { "result": { "ok": true } } },
+        { "do": "check.machine_calls", "lease": "mac", "args": { "path": "/input", "since_mark": true }, "expect": { "result": { "count": 0 } } },
+        { "do": "check.machine_calls", "lease": "mac", "args": { "path": "/ui", "since_mark": true }, "expect": { "result": { "count": 0 } } },
+        { "do": "lease.look", "lease": "mac", "args": { "target": "simulator" }, "expect": { "result": { "target": "simulator", "tree": { "text": { "$match": "@e4 Button \"General\" #com.apple.settings.general" } } } } },
+        { "do": "fake.inject", "args": { "method": "GET", "path_pattern": "^/v1/leases/[^/]+/toolbox/sim/ui$", "status": 502, "body": { "error": "WebDriverAgent GET /source: connection refused" } } },
+        { "do": "lease.look", "lease": "mac", "args": { "target": "simulator" }, "expect": { "result": { "screen": { "width": 402, "height": 874 }, "tree": { "$absent": true }, "tree_error": { "code": "MACHINE_UNREACHABLE", "message": { "$match": "WebDriverAgent" } } } } }
+      ]
+    },
+    {
+      "name": "simulator/tree-refused-off-macos-before-any-request",
+      "steps": [
+        { "do": "leases.create", "as": "e", "args": { "template": "android-emulator" } },
+        { "do": "fake.mark" },
+        { "do": "ui.snapshot", "lease": "e", "args": { "target": "simulator" }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "ui.act", "lease": "e", "args": { "target": "simulator", "steps": [{ "tap": "@e1" }] }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "ui.wait", "lease": "e", "args": { "target": "simulator", "text": "Inbox" }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "check.machine_calls", "lease": "e", "args": { "since_mark": true }, "expect": { "result": { "count": 0 } } }
+      ]
+    },
+    {
+      "name": "simulator/wrong-build-type-before-any-request",
+      "steps": [
+        { "do": "leases.create", "as": "mac", "args": { "template": "macos-sequoia-xcode-16" } },
+        { "do": "fake.mark" },
+        { "do": "apps.install", "lease": "mac", "args": { "zip_bytes": 64, "filename": "MyApp.ipa" }, "expect": { "error": { "code": "WRONG_APP_TYPE" } } },
+        { "do": "apps.install", "lease": "mac", "args": { "zip_bytes": 64, "filename": "app.apk" }, "expect": { "error": { "code": "WRONG_APP_TYPE" } } },
+        { "do": "apps.install", "lease": "mac", "args": { "raw_bytes": 8, "filename": "NotAZip.zip" }, "expect": { "error": { "code": "WRONG_APP_TYPE" } } },
+        { "do": "check.machine_calls", "lease": "mac", "args": { "since_mark": true }, "expect": { "result": { "count": 0 } } }
+      ]
+    },
+    {
+      "name": "emulator/input-mapping",
+      "steps": [
+        { "do": "leases.create", "as": "e", "args": { "template": "android-emulator" } },
+        { "do": "input.tap", "lease": "e", "args": { "x": 540, "y": 300 } },
+        { "do": "input.swipe", "lease": "e", "args": { "x": 500, "y": 1800, "x2": 500, "y2": 600, "duration_ms": 400 } },
+        { "do": "input.type", "lease": "e", "args": { "text": "hi there" } },
+        { "do": "input.key", "lease": "e", "args": { "key": "back" } },
+        { "do": "input.long_press", "lease": "e", "args": { "x": 10, "y": 20 } },
+        {
+          "do": "check.machine_calls",
+          "lease": "e",
+          "args": { "path": "/input" },
+          "expect": {
+            "result": {
+              "bodies": { "$exact": [
+                { "action": "click", "x": 540, "y": 300 },
+                { "action": "swipe", "x": 500, "y": 1800, "to_x": 500, "to_y": 600, "duration_ms": 400 },
+                { "action": "type", "text": "hi there" },
+                { "action": "key", "keys": "back" },
+                { "action": "long_press", "x": 10, "y": 20 }
+              ] }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "emulator/double-tap-refused-and-non-ascii-relayed",
+      "steps": [
+        { "do": "leases.create", "as": "e", "args": { "template": "android-emulator" } },
+        { "do": "fake.mark" },
+        { "do": "input.double_tap", "lease": "e", "args": { "x": 1, "y": 1 }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "check.machine_calls", "lease": "e", "args": { "since_mark": true }, "expect": { "result": { "count": 0 } } },
+        { "do": "input.type", "lease": "e", "args": { "text": "naïve" }, "expect": { "error": { "code": "INVALID_ARGUMENT", "message": { "$match": "printable ASCII" } } } }
+      ]
+    },
+    {
+      "name": "emulator/tree-numbered-as-refs-and-act-on-refs",
+      "steps": [
+        { "do": "leases.create", "as": "e", "args": { "template": "android-emulator" } },
+        {
+          "do": "ui.snapshot",
+          "lease": "e",
+          "expect": {
+            "result": {
+              "refs": [
+                {},
+                {},
+                {},
+                {
+                  "ref": "@e4",
+                  "role": "Button",
+                  "text": "Sign in",
+                  "desc": "",
+                  "id": "com.example:id/sign_in",
+                  "bounds": [80, 1100, 1000, 1260],
+                  "clickable": true,
+                  "focused": false,
+                  "editable": false,
+                  "checked": false
+                }
+              ],
+              "text": { "$match": "@e2 EditText \"Email\" #email" }
+            }
+          }
+        },
+        {
+          "do": "ui.act",
+          "lease": "e",
+          "args": { "steps": [{ "fill": ["@e2", "me@example.com"] }, { "tap": "@e4" }] },
+          "expect": { "result": { "ok": true, "changed": { "added": { "$contains": { "$match": "Inbox" } } } } }
+        },
+        { "do": "ui.wait", "lease": "e", "args": { "text": "Inbox", "timeout_ms": 1000 }, "expect": { "result": { "ok": true } } },
+        { "do": "ui.act", "lease": "e", "args": { "steps": [{ "tap": "@e9" }] }, "expect": { "error": { "code": "ELEMENT_NOT_FOUND", "details": { "step": 0 } } } }
+      ]
+    },
+    {
+      "name": "emulator/look-includes-the-tree",
+      "steps": [
+        { "do": "leases.create", "as": "e", "args": { "template": "android-emulator" } },
+        {
+          "do": "lease.look",
+          "lease": "e",
+          "expect": { "result": { "width": 460, "height": { "$gt": 1000, "$lte": 1024 }, "scale": { "$approx": 2.347826086957 }, "tree": { "refs": { "$min_len": 1 } } } }
+        }
+      ]
+    },
+    {
+      "name": "emulator/streams-apk-and-refuses-ios-builds",
+      "steps": [
+        { "do": "leases.create", "as": "e", "args": { "template": "android-emulator" } },
+        { "do": "apps.install", "lease": "e", "args": { "zip_bytes": 64, "filename": "app-debug.apk" }, "expect": { "result": { "platform": "android", "app_id": "com.fake.app" } } },
+        {
+          "do": "check.machine_calls",
+          "lease": "e",
+          "args": { "path": "/apps/install" },
+          "expect": { "result": { "content_types": { "$last": "application/vnd.android.package-archive" } } }
+        },
+        { "do": "apps.launch", "lease": "e", "args": { "app_id": "com.fake.app" } },
+        { "do": "apps.install", "lease": "e", "args": { "zip_bytes": 64, "filename": "App.ipa" }, "expect": { "error": { "code": "WRONG_APP_TYPE" } } },
+        { "do": "apps.install", "lease": "e", "args": { "source": "https://example.com/builds/App.ipa" }, "expect": { "error": { "code": "WRONG_APP_TYPE" } } }
+      ]
+    },
+    {
+      "name": "emulator/exec-through-adb-shell-with-home-as-sdcard",
+      "steps": [
+        { "do": "leases.create", "as": "e", "args": { "template": "android-emulator" } },
+        { "do": "fs.write", "lease": "e", "args": { "path": "~/hello.txt", "text": "hi" } },
+        { "do": "process.exec", "lease": "e", "args": { "command": "cat /sdcard/hello.txt" }, "expect": { "result": { "stdout": "hi" } } }
+      ]
+    },
+    {
+      "name": "device/capabilities-from-phone-and-template",
+      "steps": [
+        {
+          "do": "leases.create",
+          "as": "phone",
+          "args": { "template": "real-android", "app": "lt://APP1234" },
+          "expect": { "result": { "capabilities": ["screen", "input", "apps", "ui"] } }
+        },
+        { "do": "leases.create", "as": "iphone", "args": { "template": "real-ios" } },
+        { "do": "lease.capabilities", "lease": "phone", "expect": { "result": { "tree": true, "exec": false, "files": false, "apps": "url" } } },
+        { "do": "lease.capabilities", "lease": "iphone", "expect": { "result": { "tree": false } } }
+      ]
+    },
+    {
+      "name": "screen/rotate-on-phones-and-emulator-refused-on-desktops",
+      "steps": [
+        { "do": "leases.create", "as": "iphone", "args": { "template": "real-ios" }, "expect": { "result": { "resolution": { "width": 390, "height": 844 } } } },
+        { "do": "leases.create", "as": "emu", "args": { "template": "android-emulator" } },
+        { "do": "leases.create", "as": "desk", "args": { "template": "ubuntu" } },
+        { "do": "screen.rotate", "lease": "iphone", "args": { "orientation": "landscape" }, "expect": { "result": { "orientation": "landscape" } } },
+        { "do": "screen.rotate", "lease": "emu", "args": { "orientation": "portrait" }, "expect": { "result": { "orientation": "portrait" } } },
+        { "do": "check.machine_calls", "lease": "iphone", "args": { "path": "/orientation" }, "expect": { "result": { "bodies": [{ "orientation": "landscape" }] } } },
+        { "do": "screen.rotate", "lease": "iphone", "args": { "orientation": "sideways" }, "expect": { "error": { "code": "INVALID_ARGUMENT" } } },
+        { "do": "screen.rotate", "lease": "desk", "args": { "orientation": "landscape" }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "check.machine_calls", "lease": "desk", "args": { "path": "/orientation" }, "expect": { "result": { "count": 0 } } }
+      ]
+    },
+    {
+      "name": "screen/posture-folds-only-a-foldable-then-rotates",
+      "steps": [
+        { "do": "leases.create", "as": "duo", "args": { "template": "real-ios", "device": "iPhone Duo" } },
+        { "do": "leases.create", "as": "iphone", "args": { "template": "real-ios" } },
+        { "do": "lease.capabilities", "lease": "duo", "expect": { "result": { "fold": true } } },
+        { "do": "lease.capabilities", "lease": "iphone", "expect": { "result": { "fold": false } } },
+        { "do": "screen.set_posture", "lease": "duo", "args": {}, "expect": { "error": { "code": "INVALID_ARGUMENT" } } },
+        { "do": "screen.set_posture", "lease": "duo", "args": { "fold": "half" }, "expect": { "error": { "code": "INVALID_ARGUMENT" } } },
+        { "do": "screen.set_posture", "lease": "iphone", "args": { "fold": "book", "orientation": "landscape" }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE", "message": { "$match": "does not fold" }, "next_step": { "$match": "iPhone Duo" } } } },
+        { "do": "check.machine_calls", "lease": "iphone", "args": { "path": "/posture" }, "expect": { "result": { "count": 0 } } },
+        { "do": "fake.mark" },
+        { "do": "screen.set_posture", "lease": "duo", "args": { "fold": "book", "orientation": "landscape" }, "expect": { "result": { "fold": "book", "orientation": "landscape", "screen": { "width": 390, "height": 844 } } } },
+        { "do": "check.machine_calls", "lease": "duo", "args": { "path": "/posture", "since_mark": true }, "expect": { "result": { "bodies": { "$exact": [{ "fold": "book", "orientation": "landscape" }] } } } }
+      ]
+    },
+    {
+      "name": "device/input-mapping-splitting-text-at-1000-bytes",
+      "steps": [
+        { "do": "leases.create", "as": "p", "args": { "template": "real-android" } },
+        { "do": "input.tap", "lease": "p", "args": { "x": 540, "y": 300 } },
+        { "do": "input.swipe", "lease": "p", "args": { "x": 500, "y": 1800, "x2": 500, "y2": 600 } },
+        { "do": "input.key", "lease": "p", "args": { "key": "back" } },
+        { "do": "input.right_click", "lease": "p", "args": { "x": 10, "y": 10 } },
+        { "do": "input.scroll", "lease": "p", "args": { "x": 540, "y": 1200, "amount": 2 } },
+        {
+          "do": "check.machine_calls",
+          "lease": "p",
+          "args": { "path": "/input" },
+          "expect": {
+            "result": {
+              "bodies": { "$exact": [
+                { "action": "tap", "x": 540, "y": 300 },
+                { "action": "swipe", "x": 500, "y": 1800, "x2": 500, "y2": 600 },
+                { "action": "key", "key": "back" },
+                { "action": "long_press", "x": 10, "y": 10, "duration_ms": 1000 },
+                { "action": "swipe", "x": 540, "y": 1200, "x2": 540, "y2": 400, "duration_ms": 300 }
+              ] }
+            }
+          }
+        },
+        { "do": "fake.mark" },
+        { "do": "input.type", "lease": "p", "args": { "text": { "$repeat": "ж", "times": 700 } } },
+        {
+          "do": "check.typed",
+          "lease": "p",
+          "args": { "path": "/input", "since_mark": true },
+          "expect": { "result": { "byte_lengths": [1000, 400], "joined": { "$repeat": "ж", "times": 700 } } }
+        }
+      ]
+    },
+    {
+      "name": "device/snapshot-act-wait-pass-through-with-coded-errors",
+      "steps": [
+        { "do": "leases.create", "as": "p", "args": { "template": "real-android" } },
+        { "do": "ui.snapshot", "lease": "p", "args": { "image": true }, "expect": { "result": { "refs": { "$min_len": 1 }, "image_b64": { "$present": true } } } },
+        { "do": "ui.act", "lease": "p", "args": { "steps": [{ "tap": "@e4" }] }, "expect": { "result": { "ok": true } } },
+        { "do": "check.machine_calls", "lease": "p", "args": { "path": "/ui/act" }, "expect": { "result": { "bodies": { "$last": { "$exact": { "steps": [{ "tap": "@e4" }] } } } } } },
+        { "do": "ui.wait", "lease": "p", "args": { "text": "Inbox" }, "expect": { "result": { "ok": true } } },
+        { "do": "ui.act", "lease": "p", "args": { "steps": [{ "tap": "@e9" }] }, "expect": { "error": { "code": "ELEMENT_NOT_FOUND", "status": 422, "details": { "step": 0 } } } }
+      ]
+    },
+    {
+      "name": "device/screenshot-full-size-with-true-scale",
+      "steps": [
+        { "do": "leases.create", "as": "p", "args": { "template": "real-android" } },
+        { "do": "lease.look", "lease": "p", "expect": { "result": { "width": 1080, "height": 2340, "scale": 1 } } }
+      ]
+    },
+    {
+      "name": "device/refuses-exec-files-and-uploads-before-any-request",
+      "steps": [
+        { "do": "leases.create", "as": "p", "args": { "template": "real-android", "app": "lt://APP1234" } },
+        { "do": "fake.mark" },
+        { "do": "process.exec", "lease": "p", "args": { "command": "ls" }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "fs.read", "lease": "p", "args": { "path": "/sdcard/x" }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "apps.install", "lease": "p", "args": { "zip_bytes": 64, "filename": "app.apk" }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "check.machine_calls", "lease": "p", "args": { "since_mark": true }, "expect": { "result": { "count": 0 } } },
+        { "do": "apps.install", "lease": "p", "args": { "source": "https://example.com/builds/shop.apk" }, "expect": { "result": { "app_id": "com.fake.shop" } } },
+        { "do": "apps.launch", "lease": "p", "args": { "app_id": "com.fake.app1234" } }
+      ]
+    },
+    {
+      "name": "device/lt-and-https-installs-go-through-the-lease-service-as-the-account",
+      "steps": [
+        { "do": "leases.create", "as": "p", "args": { "template": "real-android" } },
+        { "do": "leases.create", "as": "i", "args": { "template": "real-ios" } },
+        { "do": "fake.mark" },
+        { "do": "apps.install", "lease": "p", "args": { "source": "lt://APP5678" }, "expect": { "result": { "app_id": "com.fake.app5678", "platform": "android" } } },
+        { "do": "check.requests", "args": { "method": "POST", "path": "/v1/leases/{{p}}/apps/install" }, "expect": { "result": { "count": 1, "credentials": ["account"] } } },
+        { "do": "apps.launch", "lease": "p", "args": { "app_id": "com.fake.app5678" } },
+        { "do": "apps.install", "lease": "i", "args": { "source": "https://example.com/builds/Shop.ipa" }, "expect": { "result": { "app_id": "com.fake.shop", "platform": "ios" } } },
+        { "do": "check.requests", "args": { "method": "POST", "path": "/v1/leases/{{i}}/apps/install" }, "expect": { "result": { "count": 1, "credentials": ["account"] } } },
+        { "do": "check.requests", "args": { "method": "POST", "path": "/v1/leases/{{i}}/toolbox/apps/install" }, "expect": { "result": { "count": 0 } } },
+        { "do": "apps.install", "lease": "i", "args": { "source": "https://example.com/builds/shop.apk" }, "expect": { "error": { "code": "WRONG_APP_TYPE" } } },
+        { "do": "apps.install", "lease": "p", "args": { "source": "lt://APPMISSING1" }, "expect": { "error": { "code": "APP_NOT_FOUND", "status": 400, "details": { "server_code": "APP_NOT_FOUND" } } } },
+        {
+          "do": "fake.inject",
+          "args": { "method": "POST", "path": "/v1/leases/{{p}}/apps/install", "status": 502, "body": { "error": "app storage is unavailable", "code": "APP_STORAGE_UNAVAILABLE", "next_step": "retry in a few seconds" } }
+        },
+        { "do": "apps.install", "lease": "p", "args": { "source": "lt://APP5678" }, "expect": { "error": { "code": "APP_STORAGE_UNAVAILABLE", "status": 502, "next_step": "retry in a few seconds" } } }
+      ]
+    },
+    {
+      "name": "emulator/https-installs-through-the-toolbox-and-lt-through-the-service",
+      "steps": [
+        { "do": "leases.create", "as": "e", "args": { "template": "android-emulator" } },
+        { "do": "fake.mark" },
+        { "do": "apps.install", "lease": "e", "args": { "source": "https://example.com/builds/shop.apk" }, "expect": { "result": { "app_id": "com.fake.shop" } } },
+        { "do": "check.machine_calls", "lease": "e", "args": { "path": "/apps/install", "since_mark": true }, "expect": { "result": { "bodies": { "$exact": [{ "url": "https://example.com/builds/shop.apk" }] } } } },
+        { "do": "check.requests", "args": { "method": "POST", "path": "/v1/leases/{{e}}/apps/install" }, "expect": { "result": { "count": 0 } } },
+        { "do": "apps.install", "lease": "e", "args": { "source": "lt://APP5678" }, "expect": { "result": { "app_id": "com.fake.app5678" } } },
+        { "do": "check.requests", "args": { "method": "POST", "path": "/v1/leases/{{e}}/apps/install" }, "expect": { "result": { "count": 1 } } },
+        { "do": "check.machine_calls", "lease": "e", "args": { "path": "/apps/install", "since_mark": true }, "expect": { "result": { "count": 1 } } }
+      ]
+    },
+    {
+      "name": "device/iphone-has-no-tree-android-keys-or-simulator-builds",
+      "steps": [
+        { "do": "leases.create", "as": "i", "args": { "template": "real-ios" } },
+        { "do": "fake.mark" },
+        { "do": "ui.snapshot", "lease": "i", "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "input.double_tap", "lease": "i", "args": { "x": 1, "y": 1 }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "apps.install", "lease": "i", "args": { "zip_bytes": 64, "filename": "MyApp.zip" }, "expect": { "error": { "code": "WRONG_APP_TYPE" } } },
+        { "do": "apps.install", "lease": "i", "args": { "zip_bytes": 64, "filename": "MyApp.ipa" }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE" } } },
+        { "do": "check.machine_calls", "lease": "i", "args": { "since_mark": true }, "expect": { "result": { "count": 0 } } },
+        { "do": "input.key", "lease": "i", "args": { "key": "back" }, "expect": { "error": { "code": "UNSUPPORTED_ON_MACHINE", "status": 501 } } },
+        { "do": "input.key", "lease": "i", "args": { "key": "home" } },
+        { "do": "lease.look", "lease": "i", "expect": { "result": { "tree": { "$absent": true }, "width": 390, "height": 844 } } }
+      ]
+    }
+  ]
+}

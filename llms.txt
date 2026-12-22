@@ -4,6 +4,7 @@
 
 ## Docs
 
+- [TypeScript SDK](https://github.com/LambdaTest/embody/blob/main/sdk/README.md): `npm install @testmuai/embody-sdk` to lease and drive machines from code or CI (look, act, exec, files, apps, recording, device logs), with a fake backend for offline tests
 - [Global skill](https://raw.githubusercontent.com/LambdaTest/embody/main/SKILL.md) covers both workflows from one prompt.
 - [Free trial, no account](https://github.com/LambdaTest/embody/blob/main/docs/free-trial.md): an agent starts a 60-minute, 100-credit trial itself (challenge, proof of work, trial token), connects to the MCP server with it and gives the person a claim link
 - [AGENTS.md](https://github.com/LambdaTest/embody/blob/main/AGENTS.md): choose a remote browser, a machine or both, then follow the setup and cleanup instructions
