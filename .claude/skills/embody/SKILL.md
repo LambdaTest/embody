@@ -10,8 +10,8 @@ description: >
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "1.4"
-  updated: "2026-12-15"
+  version: "1.5"
+  updated: "2026-12-22"
 ---
 
 # TestMu Embody
@@ -115,15 +115,17 @@ Machines differ in what they support (shell, files, a numbered UI tree, device l
    - `type` (`sensitive: true` for secrets)
    - `key`, `swipe`, `scroll`, `launch {app_id}`
    - Desktops: `left_click`, `right_click`, `double_click`, key combos.
-4. **Verify.** `look` again or `wait_for {text | gone | stable_ms}`. Never assume an action worked.
+4. **Verify.** `look` again or `wait_for {text | gone | stable_ms}`. Never assume an action worked. A `text` or `gone` wait lasts at most 15 s and needs a UI tree (`capabilities.tree`); `stable_ms` waits for the screen to settle, up to 30 s, on any machine.
 5. **Release.** `lease_release`, also after a failure or when the user stops you.
+
+Every minute from ready to release is billed, idle time included: release as soon as the work is done.
 
 Keeping the machine: `lease_get {lease_id}` shows when the lease expires and how long it may sit idle (`idle_seconds_left`). Only calls to the machine (`look`, `act`, `exec`…) count as activity. If the work will outlast the lease, call `lease_extend {lease_id, seconds}` before `expires_at` (it also restarts the idle clock).
 
 Read `warnings` on every answer. It appears when the lease reaches its maximum lifetime in under 2 minutes, when the credits left pay for under about 10 minutes of it, or when it is about to end idle. Tell the user, then extend, save what you need or release, as the warning says.
 
 Other tools:
-- `device_control`: hardware buttons, rotate, open a URL, and `pose` to fold an iPhone Duo (`capabilities.fold`: `fold` folded, book or unfolded, and `orientation`; `lease_create` takes `fold` too). If an action answers `NOT_AVAILABLE` or `UNSUPPORTED_ON_MACHINE`, do what its `Next` says.
+- `device_control`: hardware buttons, rotate, open a URL, and `pose` to fold an iPhone Duo (`capabilities.fold`: `fold` folded, book or unfolded, and `orientation`; `lease_create` takes `fold` too). Fold only when the lease shows `capabilities.fold: true`; a real iPhone Duo that shows `false` cannot fold yet, so use the iOS Simulator's iPhone Duo for fold checks. If an action answers `NOT_AVAILABLE` or `UNSUPPORTED_ON_MACHINE`, do what its `Next` says.
 - `simulator`: boot the iOS Simulator on a Mac, install and launch an app, then `look` and `act` with `target: simulator`.
 - `exec` and `file_transfer`: a shell and files, on machines whose `capabilities` include them.
 - `record` (`start`, then `stop`): a screen recording of a desktop, the Simulator, the Android emulator or a real phone, up to an hour; `stop` answers with its link.
@@ -139,9 +141,9 @@ The hosted server cannot read files on the user's computer: give it an https URL
 
 - Android emulator: `app_upload {url}`, or `app_control {action: "install", source: "lt://…"}`.
 - macOS and the Simulator: download the zipped `.app` on the VM with `exec`, then `simulator` install.
-- Real phones: `app` (an https URL or `lt://…`) at `lease_create`, or `app_control {action: "install", source: "https://…" | "lt://…"}` mid-lease. iPhone builds are re-signed for the phone.
+- Real phones: `app` (an https URL or `lt://…`) at `lease_create`, or `app_control {action: "install", source: "https://…" | "lt://…"}` mid-lease. iPhone builds are re-signed for the phone, which removes push notifications, App Groups and associated domains: check those on the Simulator or say they cannot be tested.
 
-`app_control` also does `launch`, `stop`, `reset` and `uninstall`. After installing, `look` to confirm the app is there. If an install fails, report the error with its code and stop: do not retry in a loop or lease more phones to get around it.
+`app_control` also does `launch`. `stop`, `reset` and `uninstall` are not available yet: on the Android emulator use `exec` (`am force-stop`, `pm clear`, `pm uninstall`), on the Simulator `exec` with `xcrun simctl terminate` or `uninstall booted <bundle id>`; a real phone is wiped when the lease is released. After installing, `look` to confirm the app is there. If an install fails, report the error with its code and stop: do not retry in a loop or lease more phones to get around it.
 
 ## Device logs
 
@@ -164,7 +166,7 @@ lease_release {lease_id}
 - **Test a build.** Agree the checks with the user first. Pick the machine from the build (.apk → `android-emulator`, zipped simulator .app → `ios-simulator`, .ipa or `lt://` → a real phone), install, launch, then for each check `look` → `act` → verify. Start `record` before and stop it after. Report each check as pass or fail with the screenshot that shows it.
 - **Reproduce a bug.** Lease the device and OS version the report names, with `device_logs: true`. Follow the reported steps exactly, one `act` each, with a `look` before and after; do not work around the bug. At the failure take a `look` and the logs. If it does not reproduce, retry once from a fresh launch, then say so. Report the environment, steps, expected, actual, screenshots and the log lines that matter.
 - **Explore a flow.** Agree what to explore and for how long. Walk it as a new user would and note what is broken, confusing or hard to use, each with a screenshot.
-- **In CI.** Basic auth from CI secrets (see AGENTS.md), `labels` with the run ID on every lease, a `ttl_seconds` just above the job's worst case, a final step that releases this run's leases whatever happened, and never buy credits from CI.
+- **In CI.** From code, without an MCP client, use the TypeScript SDK: `npm install @testmuai/embody-sdk` ([`sdk/`](https://github.com/LambdaTest/embody/tree/main/sdk)), which leases, drives and releases machines and ships a fake backend for offline tests. Either way: Basic auth from CI secrets (see AGENTS.md), `labels` with the run ID on every lease, a `ttl_seconds` just above the job's worst case, a final step that releases this run's leases whatever happened, and never buy credits from CI.
 
 A failure in the user's app is the app's bug: report it to the user. `report_issue` is for problems with TestMu Embody itself.
 
@@ -173,7 +175,8 @@ A failure in the user's app is the app's bug: report it to the user. `report_iss
 - Leasing uses TestMu AI credits for the time a machine is held. `credits_balance` shows what's left; `guide {topic: "credits"}` has the rates and how to add more.
 - Credits are universal (any product) and top up a paid TestMu Embody plan: without one, `buy_credits` answers `PLAN_REQUIRED`; subscribe first (`guide {topic: "plans"}`).
 - `INSUFFICIENT_CREDITS`: tell the user.
-- Tools that buy credits or start, change or cancel a plan spend real money. Use them only when the user asks, within their limit.
+- Tools that buy credits or start, change or cancel a plan spend real money. Use them only when the user asks, within their limit. They answer with a price first; a person approves that exact amount before anything is charged.
+- A lease's network has a data allowance set by the plan. When it is used up the machine loses internet for the rest of the lease: `lease_metrics` shows the traffic, and a new lease starts with a fresh allowance.
 
 ## Rules
 
