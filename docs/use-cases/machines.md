@@ -73,7 +73,7 @@ What the agent does:
 - **Recording:** `record {action: "start"}`, then `{action: "stop"}`, up to an hour; stop answers with the MP4's link, which still works after release.
 - **Screenshot files:** a full-size screenshot is often bigger than the 256 KB a `file_transfer` pull returns inline, so the agent pulls it in parts: on macOS `pull {remote_path, offset, length}` until `next_offset` runs out, on the emulator `split -b 262144` with `exec` and a pull per part ([desktop](../guide/desktop.md)).
 - **Watching live:** when a lease answer has a `viewer_url`, the agent shares it; it is a view-only link to the session.
-- **A browser you can watch:** cloud Chrome over CDP can't be watched or recorded, so the agent leases `ubuntu` and uses the desktop's browser instead.
+- **A browser on video:** a cloud Chrome session can be watched live on the dashboard but not recorded, so for a video the agent leases `ubuntu` and records the desktop's browser instead.
 
 ## Using both
 

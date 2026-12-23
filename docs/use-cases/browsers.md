@@ -1,6 +1,8 @@
 # Browser use cases
 
-TestMu Embody gives your agent a cloud Chrome on Linux, already running, over one WebSocket. The agent drives it with Playwright, Puppeteer or any CDP client, without the MCP server. Each connection is a fresh, single-use browser; closing it ends the session.
+TestMu Embody gives your agent a cloud Chrome on Linux or macOS, already running, over one WebSocket. There is no machine to lease. The agent drives it with Playwright, Puppeteer or any CDP client: with the MCP server connected, `browser_endpoint {os?}` returns the endpoint and headers (`ubuntu` by default, `macos-tahoe` or `macos-sequoia`); from a script or CI, it connects directly. Each connection is a fresh, single-use browser; closing it ends the session.
+
+It runs on every plan, the free one included, and shares the account, credits and parallel-session limit with machines. Chrome on Linux costs 0.08 credits a minute and Chrome on macOS 0.8.
 
 Each use case below gives a prompt to try and the settings it needs. For work that needs a desktop, a shell, native apps or a real phone, see [machine use cases](machines.md). To connect, see the [browser skill](../../.agents/skills/embody-browser/SKILL.md).
 
@@ -15,6 +17,7 @@ Each use case below gives a prompt to try and the settings it needs. For work th
 | Run checks in parallel | "Check these 30 URLs, 5 at a time, and list broken links and console errors." | one connection per task |
 | Hunt for UI bugs in a change | "My tunnel `dev` is running. Explore the pages my last commit touched on localhost:3000 and list UI bugs, broken links and accessibility problems, with screenshots." | `tunnel: true` |
 | Let a coding agent check its own work | "After you change the cart page, open it in cloud Chrome and confirm the total updates before you tell me it's done." | `tunnel` if the app runs locally |
+| Check a page in Chrome on macOS | "Open our pricing page in Chrome on macOS and on Linux and tell me if fonts or layout differ." | `browser_endpoint {os: "macos-tahoe"}` |
 | Repair a broken selector | "Our nightly test fails on a selector. Open the page in cloud Chrome, find the element it meant and propose the fix." | none |
 
 What the agent does:
@@ -57,16 +60,17 @@ What the agent does:
 
 ## Using both
 
-For checks that span a device and the web, see [using both](README.md#using-both).
+Some checks span the web and a device: check a page in cloud Chrome, then the same page in Safari on a real iPhone, or place an order in the app and find it in the web admin. Each browser session and each lease counts toward the plan's parallel sessions; on a plan with one, the agent does the parts one after the other. Prompts: [using both](README.md#using-both).
 
 ## What cloud Chrome doesn't do
 
 | Need | Use instead |
 |---|---|
-| Safari, or a real phone's browser | a `real-ios` or `real-android` lease ([machine use cases](machines.md#test)) |
-| Watching the session live, or a video | an `ubuntu` lease and its desktop browser |
+| Safari, Firefox or a real phone's browser | a `real-ios` or `real-android` lease ([machine use cases](machines.md#test)), or the iOS Simulator |
+| A video of the session | a browser on an `ubuntu` or macOS lease, with `record`. A cloud Chrome session can be watched live on the dashboard |
 | A shell, files or native apps | a machine lease |
 | A tunnel and a country together | not possible; pick the one the task needs |
 | Keeping sign-ins between sessions | not possible; each connection starts fresh, and signing in again needs the person's approval again |
+| Reconnecting to a dropped session | not possible; start a new session |
 
 Sessions are charged per connected minute, idle minutes included; queue time is free. A free account's sessions last at most 30 minutes. See [browser capabilities](../../.agents/skills/embody-browser/references/capabilities.md) and [troubleshooting](../../.agents/skills/embody-browser/references/troubleshooting.md).
