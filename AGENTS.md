@@ -87,6 +87,26 @@ No lease needed. `browser_endpoint {os?}` (`ubuntu`, `macos-tahoe`, `macos-sequo
 
 Without MCP (CI): connect to `wss://embody-api.lambdatest.com/agent/browser?capabilities=%7B%7D` with `Authorization: Basic base64(LT_USERNAME:LT_ACCESS_KEY)`. Countries, localhost through a tunnel and reconnects: [browser skill](https://raw.githubusercontent.com/LambdaTest/embody/main/.agents/skills/embody-browser/SKILL.md).
 
+## SDK
+
+For scripts, tests and CI instead of tool calls: `npm install @testmuai/embody-sdk` (Node 22.18 or later). It is the client the MCP server runs on: same machines, credits and rules.
+
+```ts
+import { Client } from '@testmuai/embody-sdk';
+
+const client = new Client(); // LT_USERNAME and LT_ACCESS_KEY, or EMBODY_TOKEN, from the environment
+const lease = await client.leases.create({ template: 'android-emulator' }); // waits until ready
+try {
+  const shot = await lease.look();
+  await lease.input.tap(100, 200);
+  console.log(await lease.process.exec('getprop ro.build.version.release'));
+} finally {
+  await lease.release();
+}
+```
+
+Tool to SDK: `look` is `lease.look()`, `act` is `lease.ui.act()` or `lease.input.tap()`/`type()`, `exec` is `lease.process.exec()`, `file_transfer` is `lease.fs.read()`/`write()`, `record` is `lease.startRecording()`/`stopRecording()`. Tests can run offline against `@testmuai/embody-sdk/fake`. Full API: [SDK README](https://raw.githubusercontent.com/LambdaTest/embody/main/sdk/README.md).
+
 ## Credits and limits
 
 - Every minute from ready to release costs credits, idle time included: release as soon as the work is done. `credits_balance` shows what is left; at 0 a running lease ends.
