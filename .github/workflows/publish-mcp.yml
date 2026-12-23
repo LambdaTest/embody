@@ -3,9 +3,14 @@ name: Publish to MCP Registry
 # Publishes server.json to the official MCP Registry as com.testmuai/embody.
 # Ownership of testmuai.com is proved by the DNS TXT record on the testmuai.com apex
 # (v=MCPv1; k=ed25519; p=<public key>); the matching private key is the MCP_REGISTRY_PRIVATE_KEY secret.
+# Each @testmuai/embody release (cli-v* tag) publishes the matching registry version. The release workflow pushes
+# its tag with GITHUB_TOKEN, which starts no workflows, so this follows the release run instead of the tag.
 on:
   push:
     tags: ["v*"]
+  workflow_run:
+    workflows: ["Release @testmuai/embody"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -13,6 +18,7 @@ permissions:
 
 jobs:
   publish:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment: mcp-registry
     env:
@@ -45,6 +51,28 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           jq --arg v "${GITHUB_REF_NAME#v}" '.version = $v' server.json > server.tmp && mv server.tmp server.json
+          jq -r '.name + " " + .version' server.json
+
+      - name: Set version from the npm release
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        env:
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$RELEASE_SHA" ]; then
+            git fetch --quiet --tags origin
+            tag="$(git tag --points-at "$RELEASE_SHA" 'cli-v*' | sort -V | tail -n 1)"
+            [ -n "$tag" ] || { echo "no cli-v* tag on $RELEASE_SHA"; exit 1; }
+            want="${tag#cli-v}"
+            # npm takes a few minutes to serve a new version.
+            for _ in $(seq 1 40); do
+              [ "$(npm view @testmuai/embody version)" = "$want" ] && break
+              sleep 15
+            done
+          fi
+          version="$(npm view @testmuai/embody version)"
+          [ -z "$RELEASE_SHA" ] || [ "$version" = "$want" ] || { echo "npm still serves $version, not $want"; exit 1; }
+          jq --arg v "$version" '.version = $v' server.json > server.tmp && mv server.tmp server.json
           jq -r '.name + " " + .version' server.json
 
       - name: Point the npm package at its latest version
