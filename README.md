@@ -60,7 +60,7 @@ Or add it by hand:
 | Any other client | `{"mcpServers": {"embody": {"command": "npx", "args": ["-y", "mcp-remote@latest", "https://embody-mcp.lambdatest.com/mcp"]}}}` |
 | A client with no browser sign-in, or no account | `{"mcpServers": {"embody": {"command": "npx", "args": ["-y", "@testmuai/embody", "mcp"]}}}`: signs in with `LT_USERNAME` / `LT_ACCESS_KEY`, or starts the [free trial](docs/free-trial.md) |
 
-Sign-in is OAuth with your TestMu AI account, in the browser. For CI, send `Authorization: Basic base64(username:access_key)` from secrets; see [AGENTS.md](AGENTS.md#1-connect).
+Sign-in is OAuth with your TestMu AI account, in the browser. For CI, send `Authorization: Basic base64(username:access_key)` from secrets; see [AGENTS.md](AGENTS.md#connect).
 
 Or paste this into your agent:
 
@@ -74,7 +74,7 @@ Set me up for TestMu Embody.
 
 ## Try it free, no account
 
-Ask your agent: *"Lease a free Android emulator on TestMu Embody and take a screenshot."* With no TestMu AI account, it can start a free trial by itself after asking you: 60 minutes and 100 credits on the Android emulator, Linux and macOS with the iOS Simulator, no sign-up and no browser. It gives you a link to keep the work in a real account. How it works, for agents: [docs/free-trial.md](docs/free-trial.md).
+Ask your agent: *"Lease a free Android emulator on TestMu Embody and take a screenshot."* With no TestMu AI account, it can start a free trial by itself after asking you: 60 minutes and 100 credits on free-tier real iPhones and Android phones, the Android emulator, Linux and macOS with the iOS Simulator, no sign-up and no browser. It gives you a link to keep the work in a real account. How it works, for agents: [docs/free-trial.md](docs/free-trial.md).
 
 Or sign up (the free plan includes TestMu Embody credits): https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com
 

@@ -10,7 +10,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "1.5"
+  version: "1.5.1"
   updated: "2026-12-22"
 ---
 
@@ -56,7 +56,7 @@ If the `embody` tools are already available, skip to Step 2. Otherwise add the s
 
 Sign-in happens in the browser. Never ask for an access key in the chat, and never write a key or token into a config file: reference an environment variable.
 
-No TestMu AI account? Offer the free trial first: 60 minutes and 100 credits on the Android emulator, Linux and macOS with the iOS Simulator, with no sign-up and no browser. On the person's yes, follow `references/free-trial.md`:
+No TestMu AI account? Offer the free trial first: 60 minutes and 100 credits on free-tier real iPhones and Android phones, the Android emulator, Linux and macOS with the iOS Simulator, with no sign-up and no browser. On the person's yes, follow `references/free-trial.md`:
 
 1. `POST https://auth.lambdatest.com/api/agentic/trial/challenge`, then solve the proof of work (`sha256("<challenge>:<nonce>")` with `difficulty` leading zero bits; milliseconds).
 2. `POST https://auth.lambdatest.com/api/agentic/trial` with `device_id` (this machine's stable ID), `challenge`, `nonce`, `client_name`. The reply has `access_token`, `mcp_url` and `claim_url`.
