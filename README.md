@@ -60,7 +60,7 @@ Or add it by hand:
 | Any other client | `{"mcpServers": {"embody": {"command": "npx", "args": ["-y", "mcp-remote@latest", "https://embody-mcp.lambdatest.com/mcp"]}}}` |
 | A client with no browser sign-in, or no account | `{"mcpServers": {"embody": {"command": "npx", "args": ["-y", "@testmuai/embody", "mcp"]}}}`: signs in with `LT_USERNAME` / `LT_ACCESS_KEY`, or starts the [free trial](docs/free-trial.md) |
 
-Sign-in is OAuth with your TestMu AI account, in the browser. For CI, send `Authorization: Basic base64(username:access_key)` from secrets; see [AGENTS.md](AGENTS.md#1-connect).
+Sign-in is OAuth with your TestMu AI account, in the browser. For CI, send `Authorization: Basic base64(username:access_key)` from secrets; see [AGENTS.md](AGENTS.md#connect).
 
 Or paste this into your agent:
 

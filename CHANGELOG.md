@@ -4,7 +4,7 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 ## Unreleased
 
-- AGENTS.md: a First run section, so one line ("Follow AGENTS.md to set up TestMu Embody, then ask which machine or browser I want and start it") works for anyone: already connected, with an account, or on the free trial.
+- AGENTS.md rewritten for customers: 301 lines to about 120. A First run section takes any agent from nothing to a running machine or browser (connected already, account keys, or the free trial, with a no-restart path through the SDK) and asks in two steps: real phone, virtual device, desktop (macOS or Ubuntu) or browser (Chrome on Linux or macOS). Links are full URLs, so they work when an agent reads the file from GitHub. The cloud and CI sign-in steps moved to [docs/sign-in.md](docs/sign-in.md).
 
 - Skill (`embody` 1.5) and AGENTS.md: `@testmuai/embody-sdk` for code and CI; `wait_for` text waits last at most 15 s and need a UI tree; `app_control` stop, reset and uninstall are not available yet (the `exec` command to use instead); iPhone re-signing removes push notifications, App Groups and associated domains; fold only when `capabilities.fold` is true; idle time is billed; purchases need a person's approval of the quoted price; a lease without data allowance left loses internet.
 
