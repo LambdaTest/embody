@@ -19,7 +19,16 @@ When someone asks you to set up TestMu Embody, or to start a machine or a browse
 1. **Already connected?** If you have the TestMu Embody tools (`lease_create`, `browser_endpoint`), skip setup.
 2. **Has an account?** If `LT_USERNAME` and `LT_ACCESS_KEY` are set, connect with them ([1. Connect](#1-connect)).
 3. **Otherwise ask once:** do they have a TestMu AI account, or should you start a free trial (no sign-up, 60 minutes, 100 credits)? With an account, follow [1. Connect](#1-connect); for the trial, follow [the free trial](docs/free-trial.md). The trial covers the Android emulator, Linux and macOS with the iOS Simulator; real phones need an account. If the trial is refused, give them the sign-up link in [Account and support](#account-and-support).
-4. **Ask what to start** if they did not say: a machine (real iPhone, real Android phone, Android emulator, iOS Simulator, Mac or Linux) or a cloud Chrome. Then ask the one detail that choice needs, unless they gave it: for cloud Chrome, Linux or macOS (`browser_endpoint` `os`: `ubuntu`, `macos-tahoe` or `macos-sequoia`); for a phone, emulator or Simulator, the model and OS version, or say you will pick a free one. See [Choose a browser, a machine, or both](#choose-a-browser-a-machine-or-both) and [2. Pick a machine](#2-pick-a-machine).
+4. **Ask what to start** if they did not say, in two short questions (each fits a four-option picker): first the group, then the choice in it. Keep every choice separate; never merge them.
+
+   | Group | Choices (template) |
+   |---|---|
+   | Real phone | Real iPhone (`real-ios`), real Android phone (`real-android`) |
+   | Virtual device | iOS Simulator (`ios-simulator`), Android emulator (`android-emulator`) |
+   | Desktop | macOS desktop (`macos-tahoe`, `macos-sequoia`, `macos-goldengate`), Ubuntu desktop (`ubuntu`) |
+   | Browser | Chrome on Linux (`browser_endpoint` `os: ubuntu`), Chrome on macOS (`os: macos-tahoe` or `macos-sequoia`) |
+
+   Then, only if it matters and they have not said, ask the model and OS version (phones, Simulator, emulator) or the macOS version, or say you will pick one. See [Choose a browser, a machine, or both](#choose-a-browser-a-machine-or-both) and [2. Pick a machine](#2-pick-a-machine).
 5. **Show it works:** start it, take a screenshot, tell them the credits left, and release it unless they want to keep going.
 
 ## Choose a browser, a machine, or both
