@@ -4,6 +4,8 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 ## Unreleased
 
+- Use cases lead with cloud Chrome for web-only work: Chrome on Linux or macOS, through `browser_endpoint` or straight from a script, on every plan; a Chrome-on-macOS prompt and a Chrome-then-Safari prompt; live watching on the dashboard (a video still needs a lease).
+
 - The free trial includes the free-tier real iPhones and Android phones (other models answer `NOT_IN_PLAN`); AGENTS.md, the trial guide, the README and the `embody` skill (1.5.1) now say so.
 
 - AGENTS.md rewritten for customers: 301 lines to about 120. A First run section takes any agent from nothing to a running machine or browser (connected already, account keys, or the free trial, with a no-restart path through the SDK) and asks in two steps: real phone, virtual device, desktop (macOS or Ubuntu) or browser (Chrome on Linux or macOS). Links are full URLs, so they work when an agent reads the file from GitHub. The cloud and CI sign-in steps moved to [docs/sign-in.md](docs/sign-in.md).
