@@ -12,6 +12,16 @@ It is not only a test runner. Use it whenever the work needs a device or a deskt
 - **Do a task.** Anything that needs a real phone or desktop: set up an environment, run a script on Linux, use an app.
 - **Test.** Run a flow, verify the result, keep evidence.
 
+## First run
+
+When someone asks you to set up TestMu Embody, or to start a machine or a browser before anything is set up:
+
+1. **Already connected?** If you have the TestMu Embody tools (`lease_create`, `browser_endpoint`), skip setup.
+2. **Has an account?** If `LT_USERNAME` and `LT_ACCESS_KEY` are set, connect with them ([1. Connect](#1-connect)).
+3. **Otherwise ask once:** do they have a TestMu AI account, or should you start a free trial (no sign-up, 60 minutes, 100 credits)? With an account, follow [1. Connect](#1-connect); for the trial, follow [the free trial](docs/free-trial.md). The trial covers the Android emulator, Linux and macOS with the iOS Simulator; real phones need an account. If the trial is refused, give them the sign-up link in [Account and support](#account-and-support).
+4. **Ask what to start** if they did not say: a machine (real iPhone, real Android phone, Android emulator, iOS Simulator, Mac or Linux) or a cloud Chrome (Linux or macOS). See [Choose a browser, a machine, or both](#choose-a-browser-a-machine-or-both) and [2. Pick a machine](#2-pick-a-machine).
+5. **Show it works:** start it, take a screenshot, tell them the credits left, and release it unless they want to keep going.
+
 ## Choose a browser, a machine, or both
 
 | Task | Use | Finish |

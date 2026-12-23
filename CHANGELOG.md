@@ -4,6 +4,8 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 ## Unreleased
 
+- AGENTS.md: a First run section, so one line ("Follow AGENTS.md to set up TestMu Embody, then ask which machine or browser I want and start it") works for anyone: already connected, with an account, or on the free trial.
+
 - Skill (`embody` 1.5) and AGENTS.md: `@testmuai/embody-sdk` for code and CI; `wait_for` text waits last at most 15 s and need a UI tree; `app_control` stop, reset and uninstall are not available yet (the `exec` command to use instead); iPhone re-signing removes push notifications, App Groups and associated domains; fold only when `capabilities.fold` is true; idle time is billed; purchases need a person's approval of the quoted price; a lease without data allowance left loses internet.
 
 - TypeScript SDK, `@testmuai/embody-sdk` ([`sdk/`](sdk/README.md)): lease and drive any Embody machine from code or CI, with a fake backend for offline tests. Every change to `sdk/` on `main` publishes the next npm version (`release-sdk.yml`, tag `sdk-v<version>`).
