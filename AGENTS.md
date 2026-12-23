@@ -12,7 +12,7 @@ When someone asks you to set up TestMu Embody or to start a machine or browser:
 2. **Account keys set?** If `LT_USERNAME` and `LT_ACCESS_KEY` are in the environment, use them: [Connect](#connect).
 3. **Otherwise ask once:** "Do you have a TestMu AI account, or shall I start a free trial (no sign-up, 60 minutes, 100 credits)?"
    - **Account:** [Connect](#connect).
-   - **Trial:** start it yourself with three HTTP calls: [free trial](https://raw.githubusercontent.com/LambdaTest/embody/main/docs/free-trial.md). It covers the Android emulator, the iOS Simulator, macOS and Ubuntu; real phones need an account. If it is refused (429 or 503), give them the sign-up link under [Help](#help).
+   - **Trial:** start it yourself with three HTTP calls: [free trial](https://raw.githubusercontent.com/LambdaTest/embody/main/docs/free-trial.md). It covers the free-tier real iPhones and Android phones, the Android emulator, the iOS Simulator, macOS and Ubuntu; other phone models (such as the iPhone Duo) need a plan. Real phones use credits fastest (8 a minute), so keep a trial's phone session short. If it is refused (429 or 503), give them the sign-up link under [Help](#help).
    - **No restart needed:** most clients load a new MCP server only in a new session. To start right away, drive the machine from a short Node script with [`@testmuai/embody-sdk`](https://raw.githubusercontent.com/LambdaTest/embody/main/sdk/README.md) (`new Client({ token })` with the trial token read from a 0600 file, never a command line; or the keys from the environment), and tell the person to restart their client so the tools are there next time.
 4. **Ask what to start** if they did not say, in two questions: the group, then the choice. Keep every choice separate.
 
