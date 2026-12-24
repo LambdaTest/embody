@@ -1,0 +1,37 @@
+{
+  "name": "embody",
+  "displayName": "TestMu Embody",
+  "version": "0.1.2",
+  "description": "Lease a real iPhone, Android phone, Android emulator, iOS Simulator, macOS or Linux machine by the minute, drive it from Claude Code, and release it. Adds the hosted TestMu Embody MCP server and the embody and embody-browser skills.",
+  "author": {
+    "name": "TestMu AI",
+    "url": "https://www.testmuai.com"
+  },
+  "homepage": "https://www.testmuai.com/embody/",
+  "repository": "https://github.com/LambdaTest/embody",
+  "license": "Apache-2.0",
+  "keywords": [
+    "testing",
+    "mobile",
+    "ios",
+    "android",
+    "macos",
+    "linux",
+    "devices",
+    "mcp"
+  ],
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://www.testmuai.com/support/docs/embody-overview/",
+  "supportUrl": "https://github.com/LambdaTest/embody/issues",
+  "privacyPolicyUrl": "https://www.testmuai.com/legal/privacy/",
+  "termsOfServiceUrl": "https://www.testmuai.com/legal/terms-of-service/",
+  "skills": [
+    "./.claude/skills/"
+  ],
+  "mcpServers": {
+    "embody": {
+      "type": "http",
+      "url": "https://embody-mcp.lambdatest.com/mcp"
+    }
+  }
+}
