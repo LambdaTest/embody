@@ -1,0 +1,517 @@
+import { NOT_SET_UP, RunnerError, call, checkKey, connect, explain, hints, jobMetrics } from "./api.js";
+import { NAME, UsageError, parse } from "./args.js";
+import * as config from "./config.js";
+import { NO_VALUE, byteCount, cell, credits, elapsed, json, seconds, stamp, table, terminalText } from "./output.js";
+
+const PAGE_SIZE = 50;
+const MAX_KEY_BYTES = 4096;
+// The API keeps a finished job's log for 10 minutes after its runner ends: later, a log that is not there will not come.
+const LOGS_KEPT_WITHIN_MS = 15 * 60_000;
+const JOB_STATUSES = ["queued", "in_progress", "completed"];
+const JOB_CONCLUSIONS = ["success", "failure", "neutral", "cancelled", "skipped", "timed_out", "action_required"];
+// A runner session's state in the words --state takes, and the API's list statuses for each. A session whose job
+// finished ends as stopped.
+const RUNNER_STATES = { queued: ["queued"], running: ["running"], ended: ["completed", "idle_timeout", "stopped", "error"] };
+export const RUNS_ON = "embody-2vcpu-ubuntu-2404";
+const LABELS = "Linux x64: embody-2vcpu-ubuntu-2404 (also 4, 8, 16 or 32 vcpu), Arm: embody-2vcpu-ubuntu-2404-arm, macOS: embody-macos-latest";
+// The lease fields a runner session shows: never its token or its toolbox.
+const RUNNER_FIELDS = ["id", "name", "state", "result", "template", "os_version", "region", "user_id", "created_at", "ready_at", "released_at", "release_reason",
+  "waiting_reason", "failure_reason", "end_remark", "credits_used", "credits_per_min"];
+const ALWAYS = new Set(["id", "state", "template", "created_at", "credits_used", "credits_per_min"]);
+
+const logsCutShort = (id) =>
+  `(the job is over, and its last lines may be missing here: \`${NAME} jobs logs ${id}\` prints the whole log, which is kept a few minutes after the end)\n`;
+// The API gets a job's steps when it starts and when it ends.
+const stepsNote = (id) => `These are the steps as the job started: \`${NAME} jobs logs ${id} --follow\` shows the step it is on.\n`;
+// The API counts runner jobs against a limit of their own, which it does not show.
+const runnersNote = `GitHub runner jobs spend these credits, but are not among these leases: \`${NAME} list --state running\` lists them.\n`;
+
+function settingsOf(inv) {
+  return config.resolve(inv.io.env, inv.apiUrl);
+}
+
+function clientOf(inv) {
+  const settings = settingsOf(inv);
+  if (!config.signedIn(settings)) {
+    throw new RunnerError("NO_CREDENTIALS", "not signed in", { nextStep: `run \`${NAME} auth login\`, or set ${config.ENV_USERNAME} and ${config.ENV_ACCESS_KEY}` });
+  }
+  return { client: connect(settings, inv.io), settings };
+}
+
+function runnerView(lease) {
+  const view = {};
+  for (const field of RUNNER_FIELDS) {
+    const value = lease.view[field];
+    if (value !== undefined && value !== null && value !== "") view[field] = value;
+    else if (ALWAYS.has(field)) view[field] = value ?? null;
+  }
+  return view;
+}
+
+// A job as the API sends it, without the signed link to its log.
+function jobView(job) {
+  const { log_url: _link, ...view } = job;
+  return view;
+}
+
+function runnerState(state) {
+  if (state === "provisioning") return "queued";
+  if (["ready", "recovering", "releasing"].includes(state)) return "running";
+  return state;
+}
+
+function jobId(text) {
+  if (!/^\d+$/.test(text) || Number(text) <= 0 || !Number.isSafeInteger(Number(text))) {
+    throw new UsageError(`"${text}" is not a job ID: it is GitHub's number of the job, as \`${NAME} jobs list\` shows it`);
+  }
+  return Number(text);
+}
+
+async function readKey(stdin) {
+  let text = "";
+  for await (const chunk of stdin) {
+    text += typeof chunk === "string" ? chunk : chunk.toString("utf8");
+    if (Buffer.byteLength(text) >= MAX_KEY_BYTES) break;
+  }
+  return Buffer.from(text).subarray(0, MAX_KEY_BYTES).toString("utf8").trim();
+}
+
+const login = {
+  name: "auth login",
+  usage: "auth login [--username NAME] [--access-key-stdin]",
+  about: "Check a username and access key, and save them",
+  example: `${NAME} auth login --username alice --access-key-stdin < access-key.txt`,
+  flags: [
+    { name: "username", kind: "string", usage: `your TestMu AI username (default: ${config.ENV_USERNAME})` },
+    { name: "access-key-stdin", kind: "bool", usage: `read the access key from standard input (default: ${config.ENV_ACCESS_KEY})` },
+  ],
+  // The key never comes as an argument.
+  async run(inv, args) {
+    const { flags } = parse(inv, this, args);
+    const settings = settingsOf(inv);
+    settings.token = "";
+    settings.username = flags.username || inv.io.env[config.ENV_USERNAME] || "";
+    settings.accessKey = flags["access-key-stdin"] ? await readKey(inv.io.stdin) : inv.io.env[config.ENV_ACCESS_KEY] || "";
+    if (!settings.username || !settings.accessKey) {
+      throw new UsageError(
+        `auth login needs --username (or ${config.ENV_USERNAME}), and the access key on standard input with --access-key-stdin (or in ${config.ENV_ACCESS_KEY})`,
+      );
+    }
+    await checkKey(connect(settings, inv.io));
+    const saved = { username: settings.username, access_key: settings.accessKey };
+    if (settings.apiUrl !== config.DEFAULT_API_URL) saved.api_url = settings.apiUrl;
+    config.save(settings.path, saved);
+    if (inv.json) return inv.out(json({ username: settings.username, api_url: settings.apiUrl, saved_to: settings.path }));
+    inv.out(`signed in as ${settings.username} at ${settings.apiUrl}\nsaved to ${settings.path}\n`);
+  },
+};
+
+const status = {
+  name: "auth status",
+  usage: "auth status",
+  about: "Show who is signed in, and check the key",
+  async run(inv, args) {
+    parse(inv, this, args);
+    const { client, settings } = clientOf(inv);
+    await checkKey(client);
+    if (inv.json) {
+      const view = settings.username ? { username: settings.username } : {};
+      return inv.out(json({ ...view, api_url: settings.apiUrl, source: settings.source }));
+    }
+    inv.out(
+      table([
+        ["signed in as", settings.username || `the token in ${config.ENV_TOKEN}`],
+        ["api", settings.apiUrl],
+        ["credentials from", settings.source === config.SOURCE_FILE ? settings.path : settings.source],
+      ]),
+    );
+  },
+};
+
+const logout = {
+  name: "auth logout",
+  usage: "auth logout",
+  about: "Remove the saved sign-in",
+  async run(inv, args) {
+    parse(inv, this, args);
+    const path = config.configPath(inv.io.env);
+    const removed = config.remove(path);
+    if (inv.json) return inv.out(json({ removed }));
+    inv.out(removed ? `removed the saved sign-in ${path}\n` : "no saved sign-in\n");
+  },
+};
+
+// Reads only: it never touches an AI client's configuration or a workflow.
+const setup = {
+  name: "setup",
+  usage: "setup",
+  about: "Check the sign-in and whether Embody Runners is set up, and say what to do next",
+  async run(inv, args) {
+    parse(inv, this, args);
+    const { client, settings } = clientOf(inv);
+    await checkKey(client);
+    const used = await call(client.usage());
+    const page = await call(client.github.jobs.list({ limit: 1 }), { missing: hints.noJobs, found: hints.noJobs, fallback: hints.noJobs });
+    let runners = page.jobs.length;
+    if (runners === 0 && page.code !== NOT_SET_UP) runners = (await call(client.github.runners.list({ limit: 1 }), { fallback: hints.session })).leases.length;
+    const setUp = page.code !== NOT_SET_UP && runners > 0;
+    const nextStep = page.nextStep || hints.notSetUp;
+    const who = settings.username || `the token in ${config.ENV_TOKEN}`;
+    if (inv.json) {
+      const view = { username: settings.username || undefined, api_url: settings.apiUrl, source: settings.source, credits_available: used.credits.available, set_up: setUp };
+      if (setUp && page.jobs[0]) view.latest_job = jobView(page.jobs[0]);
+      if (!setUp) Object.assign(view, { code: page.code || NOT_SET_UP, next_step: nextStep, runs_on: RUNS_ON });
+      return inv.out(json(view));
+    }
+    inv.out(`signed in as ${who} at ${settings.apiUrl} (credentials from ${settings.source === config.SOURCE_FILE ? settings.path : settings.source})\n`);
+    inv.out(`credits available ${credits(used.credits.available)}\n\n`);
+    if (setUp) {
+      inv.out("Embody Runners is set up for this organization.\n");
+      const latest = page.jobs[0];
+      if (latest) inv.out(`latest job: ${latest.id} ${cell(latest.status)} ${cell([latest.repository, latest.workflow, latest.name].join(" · "))}\n`);
+      inv.out(`next: \`${NAME} jobs list\` lists the jobs, \`${NAME} list\` the runner sessions\n`);
+      return;
+    }
+    inv.out(
+      "Embody Runners is not set up for this organization yet:\n" +
+        "  1. Install the Embody GitHub App on your GitHub organization.\n" +
+        "  2. In a GitHub Actions workflow, run a job on Embody:\n" +
+        `       runs-on: ${RUNS_ON}\n` +
+        `     Labels: ${LABELS}\n` +
+        `  3. Once the workflow runs, \`${NAME} jobs list\` shows the job.\n` +
+        `next: ${terminalText(nextStep)}\n`,
+    );
+  },
+};
+
+const usage = {
+  name: "usage",
+  usage: "usage",
+  about: "Show the organization's credits, and its leases against its plan's limit",
+  async run(inv, args) {
+    parse(inv, this, args);
+    const { client } = clientOf(inv);
+    const used = await call(client.usage());
+    if (inv.json) return inv.out(json(used));
+    const today = used.credits.used_today;
+    inv.out(
+      table([
+        ["credits available", credits(used.credits.available)],
+        ["credits used today (UTC)", typeof today === "number" ? credits(today) : "unknown"],
+        ["leases running", String(used.concurrency.running)],
+        ["leases queued", String(used.concurrency.queued)],
+        ["leases at once, at most", String(used.concurrency.limit)],
+      ]) + runnersNote,
+    );
+  },
+};
+
+const runnersList = {
+  name: "list",
+  usage: "list [--org] [--state STATE] [--search TEXT] [--limit N] [--before ID]",
+  about: "List runner sessions, newest first",
+  example: `${NAME} list --org --state running,queued`,
+  flags: [
+    { name: "org", kind: "bool", usage: "list the whole organization's sessions, not only yours" },
+    { name: "state", kind: "string", usage: "queued, running or ended; several with commas" },
+    { name: "search", kind: "string", usage: "text in the session's name (repository · workflow · job) or ID" },
+    { name: "limit", kind: "int", default: PAGE_SIZE, usage: `sessions per page, 1 to ${PAGE_SIZE}` },
+    { name: "before", kind: "string", usage: "only sessions older than this one: a full page ends with the ID to give" },
+  ],
+  async run(inv, args) {
+    const { flags } = parse(inv, this, args);
+    if (flags.limit < 1 || flags.limit > PAGE_SIZE) throw new UsageError(`--limit is 1 to ${PAGE_SIZE}`);
+    const statuses = [];
+    for (const state of flags.state.split(",").filter(Boolean)) {
+      if (!Object.hasOwn(RUNNER_STATES, state)) throw new UsageError(`--state is queued, running or ended, not "${state}"`);
+      statuses.push(...RUNNER_STATES[state]);
+    }
+    const { client } = clientOf(inv);
+    const query = { limit: flags.limit, q: flags.search };
+    if (flags.org) query.scope = "org";
+    if (statuses.length) query.status = statuses;
+    if (flags.before) query.before = flags.before;
+    const page = await call(client.github.runners.list(query), { fallback: hints.session });
+    const runners = page.leases.map(runnerView);
+    if (inv.json) return inv.out(json(page.nextBefore ? { runners, next_before: page.nextBefore } : { runners }));
+    const now = inv.io.now();
+    if (runners.length > 0) {
+      const rows = [["ID", "STATE", "RESULT", "IMAGE", "CREATED", "DURATION", "CREDITS", "NAME"]];
+      for (const runner of runners) {
+        rows.push([cell(runner.id), cell(runnerState(runner.state)), cell(runner.result), cell(runner.os_version), stamp(runner.created_at),
+          elapsed(runner.ready_at, runner.released_at, now), credits(runner.credits_used), cell(runner.name)]);
+      }
+      inv.out(table(rows));
+    } else {
+      inv.out(flags.org ? "no runner sessions match\n" : "no runner sessions of yours match; --org lists the organization's\n");
+    }
+    if (page.nextBefore) inv.out(`older sessions: --before ${page.nextBefore}\n`);
+  },
+};
+
+const runnersGet = {
+  name: "get",
+  usage: "get ID",
+  about: "Show one runner session",
+  example: `${NAME} get lse-github-runner-01JG0000000000000000000002`,
+  async run(inv, args) {
+    const { rest } = parse(inv, this, args, 1);
+    const { client } = clientOf(inv);
+    let lease;
+    try {
+      lease = await client.github.runners.get(rest[0]);
+    } catch (error) {
+      const failure = explain(error, { found: hints.session, fallback: hints.session });
+      if (failure.code === "NOT_FOUND") failure.nextStep = hints.session;
+      throw failure;
+    }
+    const runner = runnerView(lease);
+    if (inv.json) return inv.out(json(runner));
+    let state = runnerState(runner.state);
+    if (state !== runner.state) state += ` (${runner.state})`;
+    const rows = [["id", cell(runner.id)], ["name", cell(runner.name)], ["state", cell(state)]];
+    for (const [label, value] of [["result", runner.result], ["waiting for", runner.waiting_reason], ["failure", runner.failure_reason], ["ended by", runner.release_reason],
+      ["remark", runner.end_remark], ["template", runner.template], ["image", runner.os_version], ["region", runner.region]]) {
+      if (value) rows.push([label, cell(value)]);
+    }
+    const now = inv.io.now();
+    rows.push(["created", stamp(runner.created_at)], ["ready", stamp(runner.ready_at)], ["ended", stamp(runner.released_at)],
+      ["duration", elapsed(runner.ready_at, runner.released_at, now)], ["credits used", credits(runner.credits_used)],
+      ["credits per minute", credits(runner.credits_per_min)]);
+    inv.out(table(rows));
+  },
+};
+
+// How long a job waited for a runner, or has waited so far.
+function queued(job, now) {
+  return job.status === "queued" ? elapsed(job.created_at, null, now) : seconds(job.queued_seconds);
+}
+
+const jobsList = {
+  name: "jobs list",
+  usage: "jobs list [--repo OWNER/NAME] [--status STATUS] [--conclusion RESULT] [--run ID] [--lease ID] [--limit N] [--before ID]",
+  about: "List GitHub jobs, newest first",
+  example: `${NAME} jobs list --repo acme/shop --conclusion failure`,
+  flags: [
+    { name: "repo", kind: "string", usage: "only this repository's jobs, as OWNER/NAME" },
+    { name: "status", kind: "string", usage: JOB_STATUSES.join(", ") },
+    { name: "conclusion", kind: "string", usage: JOB_CONCLUSIONS.join(", ") },
+    { name: "run", kind: "int", usage: "only this workflow run's jobs, by GitHub's run ID" },
+    { name: "lease", kind: "string", usage: "only the job that ran in this runner session" },
+    { name: "limit", kind: "int", default: PAGE_SIZE, usage: `jobs per page, 1 to ${PAGE_SIZE}` },
+    { name: "before", kind: "int", usage: "only jobs older than this job: a full page ends with the ID to give" },
+  ],
+  async run(inv, args) {
+    const { flags } = parse(inv, this, args);
+    if (flags.repo && flags.repo.split("/").length !== 2) throw new UsageError(`--repo is OWNER/NAME, not "${flags.repo}"`);
+    if (flags.limit < 1 || flags.limit > PAGE_SIZE) throw new UsageError(`--limit is 1 to ${PAGE_SIZE}`);
+    if (flags.status && !JOB_STATUSES.includes(flags.status)) throw new UsageError(`--status is ${JOB_STATUSES.join(", ")}, not "${flags.status}"`);
+    if (flags.conclusion && !JOB_CONCLUSIONS.includes(flags.conclusion)) {
+      throw new UsageError(`--conclusion is ${JOB_CONCLUSIONS.join(", ")}, not "${flags.conclusion}"`);
+    }
+    if (flags.run < 0 || flags.before < 0) throw new UsageError("--run and --before take GitHub's IDs, which are positive numbers");
+    const { client } = clientOf(inv);
+    const query = { limit: flags.limit, status: flags.status || undefined, conclusion: flags.conclusion, repository: flags.repo || undefined, runId: flags.run,
+      leaseId: flags.lease, before: flags.before };
+    const page = await call(client.github.jobs.list(query), { missing: hints.noJobs, found: hints.noJobs, fallback: hints.noJobs });
+    if (inv.json) {
+      const view = { jobs: page.jobs.map(jobView) };
+      if (page.nextBefore) view.next_before = page.nextBefore;
+      if (page.code) view.code = page.code;
+      if (page.nextStep) view.next_step = page.nextStep;
+      return inv.out(json(view));
+    }
+    if (page.jobs.length === 0) {
+      inv.out("no jobs match\n");
+      if (page.nextStep) inv.out(`next: ${terminalText(page.nextStep)}\n`);
+      return;
+    }
+    const now = inv.io.now();
+    const rows = [["ID", "STATUS", "CONCLUSION", "CREATED", "QUEUED", "DURATION", "LABEL", "REPOSITORY", "BRANCH", "WORKFLOW", "NAME"]];
+    for (const job of page.jobs) {
+      rows.push([String(job.id), cell(job.status), cell(job.conclusion), stamp(job.created_at), queued(job, now), elapsed(job.started_at, job.completed_at, now),
+        cell(job.label), cell(job.repository), cell(job.branch), cell(job.workflow), cell(job.name)]);
+    }
+    inv.out(table(rows));
+    if (page.nextBefore) inv.out(`older jobs: --before ${page.nextBefore}\n`);
+  },
+};
+
+async function getJob(client, id) {
+  return call(client.github.jobs.get(id), { missing: hints.noJobs, found: hints.job, fallback: hints.job });
+}
+
+const jobsView = {
+  name: "jobs view",
+  usage: "jobs view JOB_ID",
+  about: "Show one job with its run, runner and steps (as of its start while it runs)",
+  example: `${NAME} jobs view 9003`,
+  async run(inv, args) {
+    const { rest } = parse(inv, this, args, 1);
+    const id = jobId(rest[0]);
+    const { client } = clientOf(inv);
+    const job = await getJob(client, id);
+    if (inv.json) return inv.out(json(jobView(job)));
+    const now = inv.io.now();
+    const conclusion = job.conclusion ? ` (${job.conclusion})` : "";
+    const runner = (job.runner?.name ?? "") + (job.runner?.lease_id ? ` in session ${job.runner.lease_id}` : "");
+    inv.out(
+      table([
+        ["job", `${job.id} ${cell(job.name)}`],
+        ["workflow", cell(job.workflow)],
+        ["repository", cell(job.repository)],
+        ["branch", `${cell(job.branch)} at ${cell(job.commit)}`],
+        ["run", `${job.run?.id ?? 0}, attempt ${job.run?.attempt ?? 0}`],
+        ["status", cell(job.status + conclusion)],
+        ["label", cell(job.label)],
+        ["runner", cell(runner)],
+        ["created", stamp(job.created_at)],
+        ["started", stamp(job.started_at)],
+        ["completed", stamp(job.completed_at)],
+        ["queued for", queued(job, now)],
+        ["ran for", elapsed(job.started_at, job.completed_at, now)],
+        ["on GitHub", cell(job.url)],
+      ]),
+    );
+    if (!job.steps?.length) return;
+    const rows = [["STEP", "STATUS", "CONCLUSION", "DURATION", "NAME"]];
+    for (const step of job.steps) {
+      rows.push([String(step.number), cell(step.status), cell(step.conclusion), step.completed_at ? elapsed(step.started_at, step.completed_at, now) : NO_VALUE, cell(step.name)]);
+    }
+    inv.out(`\n${table(rows)}`);
+    if (job.status === "in_progress") inv.out(stepsNote(id));
+  },
+};
+
+// Prints a job's output as it comes, and says how many earlier lines the API no longer keeps.
+function printer(inv) {
+  let last = 0;
+  let step = 0;
+  return (line) => {
+    if (inv.json) {
+      const view = { seq: line.seq, time: line.time ?? "" };
+      if (line.step) view.step = line.step;
+      if (line.step_name) view.step_name = line.step_name;
+      inv.out(`${JSON.stringify({ ...view, text: line.text ?? "" })}\n`);
+    } else {
+      const missing = line.seq - last - 1;
+      if (missing > 0) inv.err(`(${missing} earlier lines are no longer kept)\n`);
+      if ((line.step ?? 0) !== step && line.step_name) inv.out(`== step ${line.step}: ${cell(line.step_name)} ==\n`);
+      inv.out(`${terminalText(line.text)}\n`);
+    }
+    last = line.seq;
+    step = line.step ?? 0;
+  };
+}
+
+// A job without output here gets the CLI's own next step: how to wait for it, or where else to read it.
+async function logsHint(inv, client, id, failure) {
+  if (!(failure instanceof RunnerError)) return failure;
+  if (failure.status === 409) failure.nextStep = `\`${NAME} jobs logs ${id} --follow\` waits for the job to start`;
+  if (failure.status !== 410) return failure;
+  let job;
+  try {
+    job = await client.github.jobs.get(id);
+  } catch {
+    return failure;
+  }
+  if (!job.url) return failure;
+  failure.nextStep = `read the job's log on GitHub: ${job.url}`;
+  if (!job.completed_at || inv.io.now() - Date.parse(job.completed_at) < LOGS_KEPT_WITHIN_MS) {
+    failure.nextStep = `a finished job's log is kept here a few minutes after its end: retry then, or ${failure.nextStep}`;
+  }
+  return failure;
+}
+
+const jobsLogs = {
+  name: "jobs logs",
+  usage: "jobs logs JOB_ID [--follow]",
+  about: "Print a finished job's log, or a running job's output",
+  example: `${NAME} jobs logs 9004 --follow`,
+  flags: [{ name: "follow", kind: "bool", usage: "read until the job ends, waiting for a job that has not started" }],
+  // A finished job's whole log, or a running job's so far; with --follow, on until the job ends. A stream that closes
+  // before that is read on from the last line printed.
+  async run(inv, args) {
+    const { flags, rest } = parse(inv, this, args, 1);
+    const id = jobId(rest[0]);
+    const { client } = clientOf(inv);
+    const options = { follow: flags.follow };
+    if (inv.io.quietMs !== undefined) options.quietMs = inv.io.quietMs;
+    if (inv.io.retryWaitMs !== undefined) options.retryWaitMs = inv.io.retryWaitMs;
+    const logs = client.github.jobs.logs(id, options);
+    const print = printer(inv);
+    try {
+      for await (const line of logs) print(line);
+    } catch (error) {
+      throw await logsHint(inv, client, id, explain(error, { missing: hints.noJobs, found: hints.job, fallback: hints.job }));
+    }
+    if (logs.stop === "cut_short") inv.err(logsCutShort(id));
+  },
+};
+
+export function summarize(samples) {
+  const summary = { samples: samples.length };
+  const peak = (field) => Math.max(0, ...samples.map((sample) => sample[field] ?? 0));
+  if (samples.length > 0) {
+    summary.from = samples[0].time;
+    summary.to = samples.at(-1).time;
+  }
+  const count = samples.length || 1;
+  summary.cpu_avg_pct = samples.length ? Math.round((samples.reduce((sum, sample) => sum + (sample.cpu_pct ?? 0), 0) / count) * 100) / 100 : 0;
+  summary.cpu_peak_pct = peak("cpu_pct");
+  summary.mem_avg_bytes = samples.length ? Math.floor(samples.reduce((sum, sample) => sum + (sample.mem_used_bytes ?? 0), 0) / count) : 0;
+  summary.mem_peak_bytes = peak("mem_used_bytes");
+  summary.mem_total_bytes = peak("mem_total_bytes");
+  if (peak("disk_used_bytes")) summary.disk_peak_bytes = peak("disk_used_bytes");
+  if (peak("disk_total_bytes")) summary.disk_total_bytes = peak("disk_total_bytes");
+  summary.net_rx_peak_bps = peak("net_rx_bps");
+  summary.net_tx_peak_bps = peak("net_tx_bps");
+  return summary;
+}
+
+const jobsMetrics = {
+  name: "jobs metrics",
+  usage: "jobs metrics JOB_ID",
+  about: "Show how much CPU, memory, disk and network a job used",
+  example: `${NAME} jobs metrics 9003`,
+  async run(inv, args) {
+    const { rest } = parse(inv, this, args, 1);
+    const id = jobId(rest[0]);
+    const { client } = clientOf(inv);
+    const job = await getJob(client, id);
+    const leaseId = job.runner?.lease_id;
+    if (!leaseId) {
+      throw new RunnerError("NOT_FOUND", `job ${id} has no runner session, so it has no metrics`, {
+        nextStep: `metrics start when a runner takes the job; \`${NAME} jobs view\` shows whether one has`,
+      });
+    }
+    const { samples, complete } = await jobMetrics(client, leaseId);
+    const summary = summarize(samples);
+    if (inv.json) return inv.out(json({ job_id: id, lease_id: leaseId, complete, summary, samples }));
+    if (samples.length === 0) return inv.out(`job ${id} has no samples${complete ? "" : " yet"}\n`);
+    const soFar = complete ? "" : " (so far: the job's session has not ended)";
+    const rows = [
+      ["job", `${id} ${cell([job.repository, job.workflow, job.name].join(" · "))}`],
+      ["samples", `${summary.samples}, from ${stamp(summary.from)} to ${stamp(summary.to)}${soFar}`],
+      ["cpu", `average ${summary.cpu_avg_pct.toFixed(1)}%, peak ${summary.cpu_peak_pct.toFixed(1)}%`],
+      ["memory", `average ${byteCount(summary.mem_avg_bytes)}, peak ${byteCount(summary.mem_peak_bytes)}, of ${byteCount(summary.mem_total_bytes)}`],
+    ];
+    if (summary.disk_total_bytes) rows.push(["disk", `peak ${byteCount(summary.disk_peak_bytes ?? 0)}, of ${byteCount(summary.disk_total_bytes)}`]);
+    rows.push(["network", `peak ${(summary.net_rx_peak_bps / 1e6).toFixed(1)} Mbit/s in, ${(summary.net_tx_peak_bps / 1e6).toFixed(1)} Mbit/s out`]);
+    inv.out(table(rows));
+  },
+};
+
+const version = {
+  name: "version",
+  usage: "version",
+  about: "Print the version",
+  async run(inv, args) {
+    parse(inv, this, args);
+    inv.out(inv.json ? json({ version: inv.io.version }) : `${NAME} ${inv.io.version}\n`);
+  },
+};
+
+// Every command, in the order help lists them.
+export const commands = [login, status, logout, setup, usage, runnersList, runnersGet, jobsList, jobsView, jobsLogs, jobsMetrics, version];
+
