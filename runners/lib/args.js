@@ -25,6 +25,8 @@ export function parse(inv, command, args, want = 0) {
   const defs = [...(command.flags ?? []), ...common];
   const values = Object.fromEntries(defs.map((def) => [def.name, def.default ?? (def.kind === "bool" ? false : def.kind === "string" ? "" : 0)]));
   const rest = [];
+  // Before any flag is read, so an error about one is JSON too.
+  inv.json = wantsJson(args);
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
     if (arg === "--") {
@@ -49,10 +51,8 @@ export function parse(inv, command, args, want = 0) {
       throw new UsageError(`flag provided but not defined: -${name}`);
     }
     if (def.kind === "bool") {
-      if (value !== undefined && !["true", "false", "1", "0", "t", "f", "TRUE", "FALSE", "True", "False", "T", "F"].includes(value)) {
-        throw new UsageError(`invalid boolean value "${value}" for -${name}: parse error`);
-      }
-      values[name] = value === undefined || ["true", "1", "t", "TRUE", "True", "T"].includes(value);
+      if (value !== undefined && !BOOLS.includes(value)) throw new UsageError(`invalid boolean value "${value}" for -${name}: parse error`);
+      values[name] = value === undefined || TRUE.includes(value);
       continue;
     }
     if (value === undefined) {
@@ -70,6 +70,17 @@ export function parse(inv, command, args, want = 0) {
   inv.apiUrl = values["api-url"];
   if (rest.length !== want) throw new UsageError(`${command.name} takes ${want} argument(s), not ${rest.length}`);
   return { flags: values, rest };
+}
+
+const TRUE = ["true", "1", "t", "TRUE", "True", "T"];
+const BOOLS = [...TRUE, "false", "0", "f", "FALSE", "False", "F"];
+
+function wantsJson(args) {
+  const end = args.indexOf("--");
+  return (end < 0 ? args : args.slice(0, end)).some((arg) => {
+    const match = /^--?json(?:=(.*))?$/.exec(arg);
+    return Boolean(match) && (match[1] === undefined || TRUE.includes(match[1]));
+  });
 }
 
 function commandHelp(inv, command, defs) {

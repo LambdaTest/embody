@@ -107,6 +107,16 @@ export async function serve(handler, t) {
   return { url: `http://127.0.0.1:${server.address().port}`, requests };
 }
 
+// An Embody API from before Embody Runners: it checks no key, and answers every GitHub route with its router's plain 404.
+export async function apiWithoutJobs(t) {
+  return serve((request, response) => {
+    if (request.url === "/v1/templates") return response.end("{}");
+    if (request.url === "/v1/usage") return response.end('{"credits":{"available":1,"used_today":0},"concurrency":{"running":0,"queued":0,"limit":1}}');
+    response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+    response.end("404 page not found\n");
+  }, t);
+}
+
 // The runner sessions the fake seeds for Alice, newest first: running, the Mac one, lint's and an older one.
 export function sessions(fake) {
   return [...fake.service.leases.values()].filter((lease) => lease.template.startsWith("github-runner")).sort((a, b) => (a.id < b.id ? 1 : -1)).map((lease) => lease.id);

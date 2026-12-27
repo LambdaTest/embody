@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import test from "node:test";
 import { Client } from "@testmuai/embody-sdk";
-import { ALICE_KEY, firstCells, has, lacks, row, serve, sessions, start } from "./helpers.js";
+import { ALICE_KEY, apiWithoutJobs, firstCells, has, lacks, row, serve, sessions, start } from "./helpers.js";
 
 const sessionNext =
   "next: `embody-runners list` shows your sessions. A session can be read only by the user its GitHub App installation is connected to\n";
@@ -196,14 +196,24 @@ test("setup of an org that has not set Embody Runners up says how, with the API'
   assert.equal(session.calls("/v1/leases").length, 0);
 });
 
-test("setup without jobs or runner sessions and without the API's hint says how too", async (t) => {
+test("setup without jobs or runner sessions, when the API does not say the org is not set up, says no job has run yet", async (t) => {
   const session = await start(undefined, t);
   session.fake.inject({ path: "/v1/github/jobs", status: 200, body: { jobs: [] }, times: 2 });
   session.fake.inject({ path: "/v1/leases", status: 200, body: { leases: [], total: 0 }, times: 2 });
   const got = await session.run("setup");
   assert.equal(got.exit, 0, got.stderr);
-  has(got.stdout, "Embody Runners is not set up for this organization yet:", "runs-on: embody-2vcpu-ubuntu-2404", "next: install the Embody GitHub App");
-  assert.equal(JSON.parse((await session.run("setup", "--json")).stdout).code, "RUNNERS_NOT_SET_UP");
+  has(
+    got.stdout,
+    "No job has run on Embody yet:\n  1. If the Embody GitHub App is not on your GitHub organization yet, install it.\n",
+    "       runs-on: embody-2vcpu-ubuntu-2404\n",
+    "next: no job has run on Embody yet: run a workflow job with runs-on: embody-2vcpu-ubuntu-2404, then `embody-runners jobs list` shows it\n",
+  );
+  lacks(got.stdout, "not set up", "Install the Embody GitHub App");
+  const view = JSON.parse((await session.run("setup", "--json")).stdout);
+  assert.equal(view.set_up, false);
+  assert.equal(view.code, undefined);
+  assert.equal(view.runs_on, "embody-2vcpu-ubuntu-2404");
+  assert.match(view.next_step, /^no job has run on Embody yet/);
 });
 
 test("setup needs a sign-in and an API that serves GitHub jobs, and writes nothing", async (t) => {
@@ -213,6 +223,7 @@ test("setup needs a sign-in and an API that serves GitHub jobs, and writes nothi
   assert.equal(got.exit, 3);
   assert.equal(got.stderr, "error: NO_CREDENTIALS: not signed in\nnext: run `embody-runners auth login`, or set LT_USERNAME and LT_ACCESS_KEY\n");
   const plain = await start({}, t);
+  plain.env.EMBODY_API_URL = (await apiWithoutJobs(t)).url;
   const none = await plain.run("setup");
   assert.equal(none.exit, 1);
   assert.equal(none.stderr, "error: NOT_FOUND: list jobs: 404 page not found\nnext: the Embody API at this URL does not serve GitHub jobs; `embody-runners list` works without them\n");

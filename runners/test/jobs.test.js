@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { Writable } from "node:stream";
 import test from "node:test";
-import { firstCells, has, lacks, row, serve, sessions, start, waitFor } from "./helpers.js";
+import { apiWithoutJobs, firstCells, has, lacks, row, serve, sessions, start, waitFor } from "./helpers.js";
 
 const noJobsNext = "next: the Embody API at this URL does not serve GitHub jobs; `embody-runners list` works without them\n";
 const jobNext = "next: `embody-runners jobs list` shows the jobs you can see\n";
@@ -76,8 +77,19 @@ test("jobs list of nothing, a page the API does not know, and an org that has no
   assert.match(view.next_step, /^install the Embody GitHub App/);
 });
 
+test("jobs list of no job at all, when the API does not say the org is not set up, says no job has run yet", async (t) => {
+  const session = await start(undefined, t);
+  session.fake.inject({ path: "/v1/github/jobs", status: 200, body: { jobs: [] }, times: 3 });
+  const got = await session.run("jobs", "list");
+  assert.equal(got.exit, 0, got.stderr);
+  assert.equal(got.stdout, "no job has run on Embody yet: run a workflow job with\n  runs-on: embody-2vcpu-ubuntu-2404\n");
+  assert.deepEqual(JSON.parse((await session.run("jobs", "list", "--json")).stdout), { jobs: [] });
+  assert.equal((await session.run("jobs", "list", "--repo", "acme/shop")).stdout, "no jobs match\n");
+});
+
 test("jobs need an API that serves them; list works without them", async (t) => {
   const session = await start({}, t);
+  session.env.EMBODY_API_URL = (await apiWithoutJobs(t)).url;
   for (const [args, want] of [
     [["jobs", "list"], "error: NOT_FOUND: list jobs: 404 page not found\n"],
     [["jobs", "view", "9001"], "error: NOT_FOUND: get job 9001: 404 page not found\n"],
@@ -90,6 +102,7 @@ test("jobs need an API that serves them; list works without them", async (t) => 
     assert.equal(got.stdout, "");
     assert.equal(got.stderr, want + noJobsNext);
   }
+  session.env.EMBODY_API_URL = session.fake.url;
   assert.equal((await session.run("list")).exit, 0);
   const notAvailable = { error: "Embody Runners is not available here", code: "RUNNERS_NOT_AVAILABLE", next_step: "point embody-runners at the default Embody API URL" };
   session.fake.inject({ path: "/v1/github/jobs", status: 404, body: notAvailable });
@@ -287,6 +300,9 @@ test("jobs logs says why a job has no output here", async (t) => {
   recent.fake.github.jobs.get(9002).view.completed_at = new Date(recent.now - 60_000).toISOString();
   const down = await start(undefined, t);
   down.fake.inject({ path: "/v1/github/jobs/9004/logs", status: 503, body: { error: "the job's machine did not answer" } });
+  const gone = { path: "/v1/github/jobs/9002/logs", status: 410, body: { error: "the job is over", next_step: "read the job's log on GitHub" } };
+  session.fake.inject(gone);
+  recent.fake.inject(gone);
   const cases = [
     { who: session, args: ["9005"], want: "error: CONFLICT: read job output: the job has no output yet\nnext: `embody-runners jobs logs 9005 --follow` waits for the job to start\n" },
     { who: session, args: ["9002"],
@@ -303,6 +319,63 @@ test("jobs logs says why a job has no output here", async (t) => {
     assert.equal(got.stdout, "");
     assert.equal(got.stderr, want);
   }
+});
+
+test("jobs logs of a finished job whose log was not kept names the job on GitHub, and keeps the API's own next step", async (t) => {
+  const session = await start(undefined, t);
+  const notKept = { error: "the job's log was not kept", next_step: "read the job's log on GitHub" };
+  session.fake.inject({ path: "/v1/github/jobs/9002/logs", status: 404, body: notKept, times: 2 });
+  for (const args of [["9002"], ["9002", "--follow"]]) {
+    const got = await session.run("jobs", "logs", ...args);
+    assert.equal(got.exit, 1);
+    assert.equal(got.stderr, "error: NOT_FOUND: read job output: the job's log was not kept\n" +
+      "next: read the job's log on GitHub: https://github.com/example-org/example-app/actions/runs/7001/job/9002\n");
+  }
+  session.fake.inject({ path: "/v1/github/jobs/9001", status: 404, body: { error: "the job is not here", code: "JOB_MOVED", next_step: "ask the API's owner" } });
+  assert.equal((await session.run("jobs", "view", "9001")).stderr, "error: JOB_MOVED: get job 9001: the job is not here\nnext: ask the API's owner\n");
+  session.fake.inject({ path: "/v1/github/jobs/9001", status: 404, body: { error: "the job is not here", next_step: "ask the API's owner" } });
+  assert.equal((await session.run("jobs", "view", "9001")).stderr, "error: NOT_FOUND: get job 9001: the job is not here\nnext: ask the API's owner\n");
+});
+
+// A pipe that takes a few bytes at a time and says how much it ever held.
+function slowPipe({ failAfter = Infinity } = {}) {
+  let peak = 0;
+  let writes = 0;
+  const chunks = [];
+  const pipe = new Writable({
+    highWaterMark: 1024,
+    write(chunk, _, done) {
+      peak = Math.max(peak, pipe.writableLength);
+      if (++writes > failAfter) return done(Object.assign(new Error("write EPIPE"), { code: "EPIPE" }));
+      chunks.push(chunk);
+      setTimeout(done, 0);
+    },
+  });
+  pipe.on("error", () => {});
+  return { pipe, peak: () => peak, text: () => Buffer.concat(chunks).toString() };
+}
+
+test("jobs logs waits for a slow reader instead of holding the whole log, and stops quietly when the reader goes", async (t) => {
+  const lines = Array.from({ length: 3000 }, (_, index) => `line ${index} ${"x".repeat(80)}`);
+  const own = await serve((_, response) => {
+    response.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+    response.end(`${lines.join("\n")}\n`);
+  }, t);
+  const session = await start(undefined, t);
+  session.env.EMBODY_API_URL = own.url;
+  const slow = slowPipe();
+  session.io.stdout = slow.pipe;
+  const got = await session.run("jobs", "logs", "9001");
+  assert.equal(got.exit, 0, got.stderr);
+  await new Promise((resolve) => slow.pipe.end(resolve));
+  assert.equal(slow.text(), `${lines.join("\n")}\n`);
+  assert.ok(slow.peak() < 4096, `the pipe held ${slow.peak()} bytes at once`);
+
+  const gone = slowPipe({ failAfter: 10 });
+  session.io.stdout = gone.pipe;
+  const stopped = await session.run("jobs", "logs", "9001");
+  assert.equal(stopped.exit, 0, stopped.stderr);
+  assert.equal(stopped.stderr, "");
 });
 
 const GiB = 2 ** 30;

@@ -16,6 +16,7 @@ export const hints = {
   redirect: "the API URL redirects, and the CLI does not follow a redirect with your credentials: set the URL it leads to",
   notSetUp:
     "install the Embody GitHub App on your GitHub organization, then run `embody-runners setup`; jobs with runs-on: embody-… are listed here once they run",
+  noJobYet: "no job has run on Embody yet: run a workflow job with runs-on: embody-2vcpu-ubuntu-2404, then `embody-runners jobs list` shows it",
 };
 
 export class RunnerError extends Error {
@@ -31,29 +32,65 @@ export class RunnerError extends Error {
 // the CLI has resolved the credentials already.
 export function connect(settings, { version, fetch = globalThis.fetch }) {
   const userAgent = `embody-runners/${version}`;
-  const noRedirect = (url, init = {}) => {
-    const headers = new Headers(init.headers);
-    headers.set("user-agent", userAgent);
-    return fetch(url, { ...init, headers, redirect: init.redirect ?? "manual" });
+  const basic = settings.token ? "" : btoa(`${settings.username}:${settings.accessKey}`);
+  const secrets = settings.token ? [`Bearer ${settings.token}`, settings.token] : [`Basic ${basic}`, basic, settings.accessKey];
+  // fetch's error for a header it refuses quotes the header.
+  const noRedirect = async (url, init = {}) => {
+    try {
+      const headers = new Headers(init.headers);
+      headers.set("user-agent", userAgent);
+      return await fetch(url, { ...init, headers, redirect: init.redirect ?? "manual" });
+    } catch (error) {
+      throw redact(error, secrets);
+    }
   };
   const credentials = settings.token ? { token: settings.token } : { username: settings.username, accessKey: settings.accessKey };
   return new Client({ ...credentials, baseUrl: settings.apiUrl, env: {}, fetch: noRedirect, retry: { maxRetries: 0 }, timeoutMs: REQUEST_TIMEOUT_MS });
 }
 
-// The API's error with the CLI's next step: the SDK words its own for code that calls it. A 404 gets missing for a path
-// the API does not serve and found for anything else.
+// Defined, not assigned: a DOMException's message has no setter.
+function redact(error, secrets) {
+  for (let at = error; at instanceof Error; at = at.cause) {
+    const message = secrets.reduce((text, secret) => (secret ? text.replaceAll(secret, "[redacted]") : text), String(at.message));
+    if (message !== at.message) Object.defineProperty(at, "message", { value: message, configurable: true, writable: true });
+  }
+  return error;
+}
+
+const sdkHint = /client\.|new Client\(/;
+
+// The next step the API itself sent, or "": the SDK words its own when the API sends none.
+function sentNextStep(error) {
+  let root = error;
+  while (root.cause instanceof AgentInfraError) root = root.cause;
+  if (!root.nextStep || sdkHint.test(root.nextStep) || root.nextStep === new AgentInfraError(root.code, "").nextStep) return "";
+  return root.nextStep;
+}
+
+// What the network said under fetch's "fetch failed", without a URL's username and password.
+function networkReason(error) {
+  let reason = error.cause;
+  for (let depth = 0; reason?.cause instanceof Error && depth < 5; depth++) reason = reason.cause;
+  if (!(reason instanceof Error)) return "";
+  const text = [reason.code, reason.message].filter(Boolean).join(": ").replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi, "$1");
+  return text && !error.message.endsWith(text) ? ` (${text})` : "";
+}
+
+// The API's error with the CLI's next step: the SDK words its own for code that calls it. A 404 without the API's own
+// code or next step gets missing for a path the API does not serve and found for anything else.
 export function explain(error, { missing = "", found = "", fallback = "" } = {}) {
   if (error instanceof RunnerError || !(error instanceof AgentInfraError)) return error;
   const serverCode = error.details?.serverCode ?? "";
-  let nextStep = /client\.|new Client\(/.test(error.nextStep) ? fallback : error.nextStep;
-  if (error.status === 404 && (missing || found) && serverCode !== "RUNNERS_NOT_AVAILABLE") {
+  let nextStep = sdkHint.test(error.nextStep) ? fallback : error.nextStep;
+  if (error.status === 404 && (missing || found) && !serverCode && !sentNextStep(error)) {
     nextStep = /page not found$|HTTP 404$/.test(error.message) ? missing || found : found || missing;
   }
   if (error.status === 401) nextStep = hints.signIn;
   else if (error.status >= 300 && error.status < 400) nextStep = hints.redirect;
   else if (error.code === "NETWORK" || (error.code === "TIMEOUT" && error.status === 0)) nextStep = hints.network;
   if (serverCode === "ORG_SCOPE_DISABLED") nextStep = hints.orgScope;
-  return new RunnerError(error.code, error.message, { nextStep, status: error.status });
+  const message = error.code === "NETWORK" ? error.message + networkReason(error) : error.message;
+  return new RunnerError(error.code, message, { nextStep, status: error.status });
 }
 
 export async function call(promise, how) {

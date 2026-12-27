@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { NOT_SET_UP, RunnerError, call, checkKey, connect, explain, hints, jobMetrics } from "./api.js";
 import { NAME, UsageError, parse } from "./args.js";
 import * as config from "./config.js";
@@ -32,6 +33,11 @@ function settingsOf(inv) {
 
 function clientOf(inv) {
   const settings = settingsOf(inv);
+  if (settings.savedFor) {
+    throw new RunnerError("NO_CREDENTIALS", `not signed in at ${settings.apiUrl}: the saved sign-in is for ${settings.savedFor}`, {
+      nextStep: `run \`${NAME} auth login --api-url ${settings.apiUrl}\`, or set ${config.ENV_USERNAME} and ${config.ENV_ACCESS_KEY}`,
+    });
+  }
   if (!config.signedIn(settings)) {
     throw new RunnerError("NO_CREDENTIALS", "not signed in", { nextStep: `run \`${NAME} auth login\`, or set ${config.ENV_USERNAME} and ${config.ENV_ACCESS_KEY}` });
   }
@@ -88,10 +94,10 @@ const login = {
   // The key never comes as an argument.
   async run(inv, args) {
     const { flags } = parse(inv, this, args);
-    const settings = settingsOf(inv);
-    settings.token = "";
-    settings.username = flags.username || inv.io.env[config.ENV_USERNAME] || "";
-    settings.accessKey = flags["access-key-stdin"] ? await readKey(inv.io.stdin) : inv.io.env[config.ENV_ACCESS_KEY] || "";
+    // New credentials: they go to the URL asked for or the default, never to the saved sign-in's.
+    const settings = { path: config.configPath(inv.io.env), apiUrl: config.askedUrl(inv.io.env, inv.apiUrl) || config.DEFAULT_API_URL };
+    settings.username = config.oneLine(flags.username || inv.io.env[config.ENV_USERNAME], flags.username ? "--username" : config.ENV_USERNAME);
+    settings.accessKey = flags["access-key-stdin"] ? config.oneLine(await readKey(inv.io.stdin), "the access key") : config.oneLine(inv.io.env[config.ENV_ACCESS_KEY], config.ENV_ACCESS_KEY);
     if (!settings.username || !settings.accessKey) {
       throw new UsageError(
         `auth login needs --username (or ${config.ENV_USERNAME}), and the access key on standard input with --access-key-stdin (or in ${config.ENV_ACCESS_KEY})`,
@@ -154,13 +160,15 @@ const setup = {
     const page = await call(client.github.jobs.list({ limit: 1 }), { missing: hints.noJobs, found: hints.noJobs, fallback: hints.noJobs });
     let runners = page.jobs.length;
     if (runners === 0 && page.code !== NOT_SET_UP) runners = (await call(client.github.runners.list({ limit: 1 }), { fallback: hints.session })).leases.length;
-    const setUp = page.code !== NOT_SET_UP && runners > 0;
-    const nextStep = page.nextStep || hints.notSetUp;
+    // Only the API knows whether the GitHub App is installed: without its code, no job has run yet is all that is known.
+    const notSetUp = page.code === NOT_SET_UP;
+    const setUp = !notSetUp && runners > 0;
+    const nextStep = page.nextStep || (notSetUp ? hints.notSetUp : hints.noJobYet);
     const who = settings.username || `the token in ${config.ENV_TOKEN}`;
     if (inv.json) {
       const view = { username: settings.username || undefined, api_url: settings.apiUrl, source: settings.source, credits_available: used.credits.available, set_up: setUp };
       if (setUp && page.jobs[0]) view.latest_job = jobView(page.jobs[0]);
-      if (!setUp) Object.assign(view, { code: page.code || NOT_SET_UP, next_step: nextStep, runs_on: RUNS_ON });
+      if (!setUp) Object.assign(view, { code: page.code || undefined, next_step: nextStep, runs_on: RUNS_ON });
       return inv.out(json(view));
     }
     inv.out(`signed in as ${who} at ${settings.apiUrl} (credentials from ${settings.source === config.SOURCE_FILE ? settings.path : settings.source})\n`);
@@ -173,8 +181,9 @@ const setup = {
       return;
     }
     inv.out(
-      "Embody Runners is not set up for this organization yet:\n" +
-        "  1. Install the Embody GitHub App on your GitHub organization.\n" +
+      (notSetUp
+        ? "Embody Runners is not set up for this organization yet:\n  1. Install the Embody GitHub App on your GitHub organization.\n"
+        : "No job has run on Embody yet:\n  1. If the Embody GitHub App is not on your GitHub organization yet, install it.\n") +
         "  2. In a GitHub Actions workflow, run a job on Embody:\n" +
         `       runs-on: ${RUNS_ON}\n` +
         `     Labels: ${LABELS}\n` +
@@ -322,7 +331,8 @@ const jobsList = {
       return inv.out(json(view));
     }
     if (page.jobs.length === 0) {
-      inv.out("no jobs match\n");
+      const filtered = flags.repo || flags.status || flags.conclusion || flags.run || flags.lease || flags.before;
+      inv.out(filtered || page.code ? "no jobs match\n" : `no job has run on Embody yet: run a workflow job with\n  runs-on: ${RUNS_ON}\n`);
       if (page.nextStep) inv.out(`next: ${terminalText(page.nextStep)}\n`);
       return;
     }
@@ -404,18 +414,19 @@ function printer(inv) {
   };
 }
 
-// A job without output here gets the CLI's own next step: how to wait for it, or where else to read it.
+// A job without output here gets the CLI's own next step: how to wait for it, or where else to read it. A finished job
+// whose log is not kept answers 410, or 404 from a newer API.
 async function logsHint(inv, client, id, failure) {
   if (!(failure instanceof RunnerError)) return failure;
   if (failure.status === 409) failure.nextStep = `\`${NAME} jobs logs ${id} --follow\` waits for the job to start`;
-  if (failure.status !== 410) return failure;
+  if (failure.status !== 410 && !(failure.status === 404 && failure.code === "NOT_FOUND")) return failure;
   let job;
   try {
     job = await client.github.jobs.get(id);
   } catch {
     return failure;
   }
-  if (!job.url) return failure;
+  if (!job.url || (failure.status === 404 && job.status !== "completed")) return failure;
   failure.nextStep = `read the job's log on GitHub: ${job.url}`;
   if (!job.completed_at || inv.io.now() - Date.parse(job.completed_at) < LOGS_KEPT_WITHIN_MS) {
     failure.nextStep = `a finished job's log is kept here a few minutes after its end: retry then, or ${failure.nextStep}`;
@@ -440,9 +451,15 @@ const jobsLogs = {
     if (inv.io.retryWaitMs !== undefined) options.retryWaitMs = inv.io.retryWaitMs;
     const logs = client.github.jobs.logs(id, options);
     const print = printer(inv);
+    const { stdout } = inv.io;
     try {
-      for await (const line of logs) print(line);
+      for await (const line of logs) {
+        print(line);
+        if (stdout.writableNeedDrain) await once(stdout, "drain");
+      }
     } catch (error) {
+      // The reader is gone, as with `| head`: nothing is left to print to.
+      if (error?.code === "EPIPE") return;
       throw await logsHint(inv, client, id, explain(error, { missing: hints.noJobs, found: hints.job, fallback: hints.job }));
     }
     if (logs.stop === "cut_short") inv.err(logsCutShort(id));

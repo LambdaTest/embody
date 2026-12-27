@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { commands } from "../lib/commands.js";
@@ -107,6 +108,44 @@ test("with --json an error is JSON on stdout", async (t) => {
     assert.equal(got.stderr, "");
     assert.deepEqual(JSON.parse(got.stdout).error, want);
   }
+});
+
+test("--json makes a usage error JSON wherever it stands among the flags", async (t) => {
+  const session = await start(undefined, t);
+  for (const args of [["usage", "--json", "--nope"], ["usage", "--nope", "--json"], ["jobs", "list", "--json", "--limit"], ["usage", "-json=true", "--nope"]]) {
+    const got = await session.run(...args);
+    assert.equal(got.exit, 2, args.join(" "));
+    assert.equal(got.stderr, "");
+    assert.equal(JSON.parse(got.stdout).error.code, "USAGE", args.join(" "));
+  }
+  const plain = await session.run("usage", "--json=false", "--nope");
+  assert.equal(plain.stdout, "");
+  has(plain.stderr, "error: USAGE: flag provided but not defined: -nope\n");
+  assert.deepEqual(session.fake.requests, []);
+});
+
+test("a network error says why, without a proxy's password", async (t) => {
+  const session = await start(undefined, t);
+  const port = await new Promise((resolve) => {
+    const server = createServer().listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+  session.env.EMBODY_API_URL = `http://127.0.0.1:${port}`;
+  for (const args of [["usage"], ["usage", "--json"]]) {
+    const got = await session.run(...args);
+    assert.equal(got.exit, 1);
+    has(got.stdout + got.stderr, `read usage: fetch failed (ECONNREFUSED: connect ECONNREFUSED 127.0.0.1:${port})`);
+  }
+  delete session.env.EMBODY_API_URL;
+  session.io.fetch = async () => {
+    const reason = Object.assign(new Error("Proxy response (407) from http://proxyuser:proxy-secret@proxy.example:3128 !== 200"), { code: "UND_ERR_ABORTED" });
+    throw new TypeError("fetch failed", { cause: reason });
+  };
+  const got = await session.run("usage");
+  has(got.stderr, "read usage: fetch failed (UND_ERR_ABORTED: Proxy response (407) from http://proxy.example:3128 !== 200)");
+  lacks(got.stderr, "proxyuser", "proxy-secret");
 });
 
 test("the API URL must be https, or http on localhost, and the flag wins over the environment", async (t) => {
