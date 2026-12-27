@@ -69,12 +69,12 @@ test("jobs list of nothing, a page the API does not know, and an org that has no
   assert.equal(empty.exit, 0, empty.stderr);
   assert.equal(
     empty.stdout,
-    "no jobs match\nnext: install the TestMu Embody GitHub App on your GitHub organization if you haven't yet, then run a job with runs-on: embody-…; its jobs are listed here once they run (an installation is seen at its first job)\n",
+    "no jobs match\nnext: install the TestMu AI Cloud GitHub App on your GitHub organization if you haven't yet, then run a job with runs-on: embody-…; its jobs are listed here once they run (an installation is seen at its first job)\n",
   );
   const view = JSON.parse((await session.run("jobs", "list", "--json")).stdout);
   assert.deepEqual(view.jobs, []);
   assert.equal(view.code, "RUNNERS_NOT_SET_UP");
-  assert.match(view.next_step, /^install the TestMu Embody GitHub App/);
+  assert.match(view.next_step, /^install the TestMu AI Cloud GitHub App/);
 });
 
 test("jobs list of no job at all, when the API does not say the org is not set up, says no job has run yet", async (t) => {

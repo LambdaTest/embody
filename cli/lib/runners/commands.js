@@ -182,8 +182,8 @@ const setup = {
     }
     inv.out(
       (notSetUp
-        ? "TestMu Embody Runners is not set up for this organization yet:\n  1. Install the TestMu Embody GitHub App on your GitHub organization.\n"
-        : "No job has run on TestMu Embody yet:\n  1. If the TestMu Embody GitHub App is not on your GitHub organization yet, install it.\n") +
+        ? "TestMu Embody Runners is not set up for this organization yet:\n  1. Install the TestMu AI Cloud GitHub App on your GitHub organization.\n"
+        : "No job has run on TestMu Embody yet:\n  1. If the TestMu AI Cloud GitHub App is not on your GitHub organization yet, install it.\n") +
         "  2. In a GitHub Actions workflow, run a job on TestMu Embody:\n" +
         `       runs-on: ${RUNS_ON}\n` +
         `     Labels: ${LABELS}\n` +

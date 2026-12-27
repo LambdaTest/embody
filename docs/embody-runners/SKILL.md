@@ -26,7 +26,7 @@ npx @testmuai/embody runners setup
 ## First run
 
 1. **Signed in?** Use `LT_USERNAME` and `LT_ACCESS_KEY` from the environment if they are set (or `EMBODY_TOKEN`). Otherwise ask the person to run `embody runners auth login --username NAME --access-key-stdin < FILE` themselves. Never ask for the key in the chat and never put it on a command line.
-2. **Set up?** Run `embody runners setup`. It checks the sign-in, the credits, and whether the organization has run a job on TestMu Embody yet. When it says TestMu Embody Runners is not set up, tell the person to install the TestMu Embody GitHub App on their GitHub organization, and show them the `runs-on:` line it prints. Do not edit a workflow unless they ask you to.
+2. **Set up?** Run `embody runners setup`. It checks the sign-in, the credits, and whether the organization has run a job on TestMu Embody yet. When it says TestMu Embody Runners is not set up, tell the person to install the TestMu AI Cloud GitHub App on their GitHub organization, and show them the `runs-on:` line it prints. Do not edit a workflow unless they ask you to.
 3. **Show it works:** once a workflow has run, `embody runners jobs list` lists the job; `jobs view JOB_ID` shows its steps.
 
 ## Commands

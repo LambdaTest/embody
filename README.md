@@ -107,7 +107,7 @@ Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on mac
 
 ## TestMu Embody Runners (GitHub Actions)
 
-TestMu Embody Runners runs your GitHub Actions jobs on TestMu Embody machines. Install the TestMu Embody GitHub App on your GitHub organization, then give a job a TestMu Embody label:
+TestMu Embody Runners runs your GitHub Actions jobs on TestMu Embody machines. Install the TestMu AI Cloud GitHub App on your GitHub organization, then give a job a TestMu Embody label:
 
 ```yaml
 jobs:
