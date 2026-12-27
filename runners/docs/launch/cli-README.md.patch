@@ -8,7 +8,7 @@ index e994e6d..db54fc2 100644
  
 +## embody-runners
 +
-+The package also has `embody-runners`, the command line for TestMu Embody Runners (GitHub Actions jobs with `runs-on: embody-…`). It needs Node.js 22.18 or later and is separate from setup: `npx @testmuai/embody` never runs it.
++`embody-runners`, the command line for TestMu Embody Runners (GitHub Actions jobs with `runs-on: embody-…`), is its own package, [`@testmuai/embody-runners`](../runners/README.md), not part of this one: `npx @testmuai/embody` never installs or runs it. It needs Node.js 22.18 or later.
 +
 +```bash
 +npx @testmuai/embody-runners setup        # signed in? set up? the runs-on line to use

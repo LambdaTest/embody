@@ -25,5 +25,10 @@ npx @testmuai/embody-runners setup            # signed in? set up? the runs-on l
 | `embody-runners jobs logs JOB_ID [--follow]` | A finished job's log, or a running job's output as it comes |
 | `embody-runners jobs metrics JOB_ID` | How much CPU, memory, disk and network the job used |
 
-Every command takes `--json` and `--api-url`. In CI, skip `auth login` and set `LT_USERNAME` and `LT_ACCESS_KEY` (or `EMBODY_TOKEN`); the environment wins over the saved sign-in. The access key is read from standard input only, never from an argument. Exit codes: 0 done, 1 failed, 2 usage, 3 not signed in. `embody-runners --help` lists everything.
+Every command takes `--json` and `--api-url`. In CI, skip `auth login` and set `LT_USERNAME` and `LT_ACCESS_KEY` (or `EMBODY_TOKEN`); the environment wins over the saved sign-in. A saved sign-in is used only with the API it was saved for, and a key from the environment goes to `EMBODY_API_URL`, `--api-url` or the default. The access key is read from standard input only, never from an argument. Exit codes: 0 done, 1 failed, 2 usage, 3 not signed in. `embody-runners --help` lists everything.
 
+Behind a company proxy, set `NODE_USE_ENV_PROXY=1` with `HTTPS_PROXY` (and `NO_PROXY` if need be): Node.js's `fetch` ignores `HTTPS_PROXY` without it. It needs Node.js 22.21, or 24 and later. A `NETWORK` error says what the connection failed on.
+
+```bash
+NODE_USE_ENV_PROXY=1 HTTPS_PROXY=http://proxy.example:3128 npx @testmuai/embody-runners setup
+```

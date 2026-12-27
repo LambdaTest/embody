@@ -16,7 +16,7 @@ index 08deeaf..edcdb21 100644
 +    runs-on: embody-2vcpu-ubuntu-2404
 +```
 +
-+`embody-runners` is the command line for them, in the same package (Node.js 22.18 or later). It only reads.
++`embody-runners` is the command line for them, its own package, [`@testmuai/embody-runners`](runners/README.md) (Node.js 22.18 or later), apart from `@testmuai/embody`. It only reads.
 +
 +```bash
 +npx @testmuai/embody-runners setup     # signed in? set up? the runs-on line to use
