@@ -156,7 +156,7 @@ test("text from the API cannot drive the terminal, and a session's token is neve
   for (const args of [["list", "--json"], ["get", id, "--json"]]) lacks((await session.run(...args)).stdout, "token", "toolbox");
 });
 
-test("setup of an org that runs jobs on Embody says so", async (t) => {
+test("setup of an org that runs jobs on TestMu Embody says so", async (t) => {
   const session = await start(undefined, t);
   const got = await session.run("setup");
   assert.equal(got.exit, 0, got.stderr);
@@ -164,7 +164,7 @@ test("setup of an org that runs jobs on Embody says so", async (t) => {
     got.stdout,
     `signed in as alice at ${session.fake.url} (credentials from environment)\n` +
       "credits available 250.50\n\n" +
-      "Embody Runners is set up for this organization.\n" +
+      "TestMu Embody Runners is set up for this organization.\n" +
       "latest job: 9005 queued example-org/example-app · CI · deploy\n" +
       "next: `embody runners jobs list` lists the jobs, `embody runners list` the runner sessions\n",
   );
@@ -174,7 +174,7 @@ test("setup of an org that runs jobs on Embody says so", async (t) => {
   assert.equal(view.runs_on, undefined);
 });
 
-test("setup of an org that has not set Embody Runners up says how, with the API's next step", async (t) => {
+test("setup of an org that has not set TestMu Embody Runners up says how, with the API's next step", async (t) => {
   const session = await start(undefined, t);
   Object.assign(session.env, { LT_USERNAME: "bob", LT_ACCESS_KEY: "fake-access-key-bob" });
   const got = await session.run("setup");
@@ -183,10 +183,10 @@ test("setup of an org that has not set Embody Runners up says how, with the API'
     got.stdout,
     "signed in as bob at ",
     "credits available 0.00\n",
-    "Embody Runners is not set up for this organization yet:\n  1. Install the Embody GitHub App on your GitHub organization.\n",
+    "TestMu Embody Runners is not set up for this organization yet:\n  1. Install the TestMu Embody GitHub App on your GitHub organization.\n",
     "       runs-on: embody-2vcpu-ubuntu-2404\n",
     "  3. Once the workflow runs, `embody runners jobs list` shows the job.\n",
-    "next: install the Embody GitHub App on your GitHub organization if you haven't yet, then run a job with runs-on: embody-…; its jobs are listed here once they run (an installation is seen at its first job)\n",
+    "next: install the TestMu Embody GitHub App on your GitHub organization if you haven't yet, then run a job with runs-on: embody-…; its jobs are listed here once they run (an installation is seen at its first job)\n",
   );
   const view = JSON.parse((await session.run("setup", "--json")).stdout);
   assert.equal(view.set_up, false);
@@ -204,16 +204,16 @@ test("setup without jobs or runner sessions, when the API does not say the org i
   assert.equal(got.exit, 0, got.stderr);
   has(
     got.stdout,
-    "No job has run on Embody yet:\n  1. If the Embody GitHub App is not on your GitHub organization yet, install it.\n",
+    "No job has run on TestMu Embody yet:\n  1. If the TestMu Embody GitHub App is not on your GitHub organization yet, install it.\n",
     "       runs-on: embody-2vcpu-ubuntu-2404\n",
-    "next: no job has run on Embody yet: run a workflow job with runs-on: embody-2vcpu-ubuntu-2404, then `embody runners jobs list` shows it\n",
+    "next: no job has run on TestMu Embody yet: run a workflow job with runs-on: embody-2vcpu-ubuntu-2404, then `embody runners jobs list` shows it\n",
   );
-  lacks(got.stdout, "not set up", "Install the Embody GitHub App");
+  lacks(got.stdout, "not set up", "Install the TestMu Embody GitHub App");
   const view = JSON.parse((await session.run("setup", "--json")).stdout);
   assert.equal(view.set_up, false);
   assert.equal(view.code, undefined);
   assert.equal(view.runs_on, "embody-2vcpu-ubuntu-2404");
-  assert.match(view.next_step, /^no job has run on Embody yet/);
+  assert.match(view.next_step, /^no job has run on TestMu Embody yet/);
 });
 
 test("setup needs a sign-in and an API that serves GitHub jobs, and writes nothing", async (t) => {
@@ -226,6 +226,6 @@ test("setup needs a sign-in and an API that serves GitHub jobs, and writes nothi
   plain.env.EMBODY_API_URL = (await apiWithoutJobs(t)).url;
   const none = await plain.run("setup");
   assert.equal(none.exit, 1);
-  assert.equal(none.stderr, "error: NOT_FOUND: list jobs: 404 page not found\nnext: the Embody API at this URL does not serve GitHub jobs; `embody runners list` works without them\n");
+  assert.equal(none.stderr, "error: NOT_FOUND: list jobs: 404 page not found\nnext: the TestMu Embody API at this URL does not serve GitHub jobs; `embody runners list` works without them\n");
   for (const home of [session.home, plain.home]) assert.deepEqual(readdirSync(home), []);
 });

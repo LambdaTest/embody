@@ -105,9 +105,9 @@ lease_release {lease_id}          → the machine is wiped
 
 Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on macOS, `app_upload` / `app_control` for builds, `device_logs` for logcat and the iOS syslog, `record` for screen recordings, `lease_metrics`, `report_issue` for a pre-filled bug report or feature request here, and `guide {topic}` for how-to from the server itself. Leases use TestMu AI credits per minute; see [Credits](docs/guide/credits.md).
 
-## Embody Runners (GitHub Actions)
+## TestMu Embody Runners (GitHub Actions)
 
-Embody Runners runs your GitHub Actions jobs on TestMu Embody machines. Install the Embody GitHub App on your GitHub organization, then give a job an Embody label:
+TestMu Embody Runners runs your GitHub Actions jobs on TestMu Embody machines. Install the TestMu Embody GitHub App on your GitHub organization, then give a job a TestMu Embody label:
 
 ```yaml
 jobs:
@@ -124,7 +124,7 @@ npx @testmuai/embody runners setup     # signed in? set up? the runs-on line to 
 | Command | What it shows |
 |---|---|
 | `embody runners auth login --username NAME --access-key-stdin < FILE` | Checks your username and access key and saves them (`~/.config/embody/config.json`, mode 0600). `auth status`, `auth logout` |
-| `embody runners setup` | Whether Embody Runners is set up for your organization, and what to do next |
+| `embody runners setup` | Whether TestMu Embody Runners is set up for your organization, and what to do next |
 | `embody runners usage` | Credits left and used today, leases against the plan's limit |
 | `embody runners list`, `embody runners get ID` | Runner sessions, newest first, and one session |
 | `embody runners jobs list` | GitHub jobs, newest first: `--repo`, `--status`, `--conclusion`, `--run`, `--lease`, `--limit`, `--before` |

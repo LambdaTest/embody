@@ -151,7 +151,7 @@ const logout = {
 const setup = {
   name: "setup",
   usage: "setup",
-  about: "Check the sign-in and whether Embody Runners is set up, and say what to do next",
+  about: "Check the sign-in and whether TestMu Embody Runners is set up, and say what to do next",
   async run(inv, args) {
     parse(inv, this, args);
     const { client, settings } = clientOf(inv);
@@ -174,7 +174,7 @@ const setup = {
     inv.out(`signed in as ${who} at ${settings.apiUrl} (credentials from ${settings.source === config.SOURCE_FILE ? settings.path : settings.source})\n`);
     inv.out(`credits available ${credits(used.credits.available)}\n\n`);
     if (setUp) {
-      inv.out("Embody Runners is set up for this organization.\n");
+      inv.out("TestMu Embody Runners is set up for this organization.\n");
       const latest = page.jobs[0];
       if (latest) inv.out(`latest job: ${latest.id} ${cell(latest.status)} ${cell([latest.repository, latest.workflow, latest.name].join(" · "))}\n`);
       inv.out(`next: \`${NAME} jobs list\` lists the jobs, \`${NAME} list\` the runner sessions\n`);
@@ -182,9 +182,9 @@ const setup = {
     }
     inv.out(
       (notSetUp
-        ? "Embody Runners is not set up for this organization yet:\n  1. Install the Embody GitHub App on your GitHub organization.\n"
-        : "No job has run on Embody yet:\n  1. If the Embody GitHub App is not on your GitHub organization yet, install it.\n") +
-        "  2. In a GitHub Actions workflow, run a job on Embody:\n" +
+        ? "TestMu Embody Runners is not set up for this organization yet:\n  1. Install the TestMu Embody GitHub App on your GitHub organization.\n"
+        : "No job has run on TestMu Embody yet:\n  1. If the TestMu Embody GitHub App is not on your GitHub organization yet, install it.\n") +
+        "  2. In a GitHub Actions workflow, run a job on TestMu Embody:\n" +
         `       runs-on: ${RUNS_ON}\n` +
         `     Labels: ${LABELS}\n` +
         `  3. Once the workflow runs, \`${NAME} jobs list\` shows the job.\n` +
@@ -332,7 +332,7 @@ const jobsList = {
     }
     if (page.jobs.length === 0) {
       const filtered = flags.repo || flags.status || flags.conclusion || flags.run || flags.lease || flags.before;
-      inv.out(filtered || page.code ? "no jobs match\n" : `no job has run on Embody yet: run a workflow job with\n  runs-on: ${RUNS_ON}\n`);
+      inv.out(filtered || page.code ? "no jobs match\n" : `no job has run on TestMu Embody yet: run a workflow job with\n  runs-on: ${RUNS_ON}\n`);
       if (page.nextStep) inv.out(`next: ${terminalText(page.nextStep)}\n`);
       return;
     }

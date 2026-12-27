@@ -15,7 +15,7 @@ export class HelpPrinted extends Error {}
 
 const common = [
   { name: "json", kind: "bool", usage: "print JSON" },
-  { name: "api-url", kind: "string", usage: "the Embody API's URL" },
+  { name: "api-url", kind: "string", usage: "the TestMu Embody API's URL" },
 ];
 
 // Reads a command's flags wherever they stand among its arguments, as Go's flag package does, and returns the flags and

@@ -9,7 +9,7 @@ Commands:
   setup       (default) add the TestMu Embody MCP server to your AI clients and install the skills
   uninstall   remove what setup added
   mcp         run a local stdio MCP server that forwards to TestMu Embody (free trial, or LT_USERNAME / LT_ACCESS_KEY)
-  runners     GitHub Actions runners (Embody Runners): jobs, logs, metrics, usage; "runners --help" lists its commands
+  runners     GitHub Actions runners (TestMu Embody Runners): jobs, logs, metrics, usage; "runners --help" lists its commands
 
 Options:
   --client=claude,cursor,vscode,codex,gemini   only these clients (default: every one found)
@@ -20,7 +20,7 @@ Options:
 
 const args = process.argv.slice(2);
 
-// "embody runners …" (Embody Runners, GitHub Actions) loads the SDK only here, so setup and mcp never touch it.
+// "embody runners …" (TestMu Embody Runners, GitHub Actions) loads the SDK only here, so setup and mcp never touch it.
 if (args[0] === "runners") {
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major < 22 || (major === 22 && minor < 18)) {

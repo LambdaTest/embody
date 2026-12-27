@@ -3,7 +3,7 @@ import { Writable } from "node:stream";
 import test from "node:test";
 import { apiWithoutJobs, firstCells, has, lacks, row, serve, sessions, start, waitFor } from "./helpers.js";
 
-const noJobsNext = "next: the Embody API at this URL does not serve GitHub jobs; `embody runners list` works without them\n";
+const noJobsNext = "next: the TestMu Embody API at this URL does not serve GitHub jobs; `embody runners list` works without them\n";
 const jobNext = "next: `embody runners jobs list` shows the jobs you can see\n";
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
 const LIVE = "== step 1: Set up job ==\nCurrent runner version: 2.300.0\nRunner name: embody-runner-9004\n== step 2: Run tests ==\n> example-app@1.0.0 test\n";
@@ -56,7 +56,7 @@ test("jobs list shows each job's status and times", async (t) => {
   }
 });
 
-test("jobs list of nothing, a page the API does not know, and an org that has not set Embody Runners up", async (t) => {
+test("jobs list of nothing, a page the API does not know, and an org that has not set TestMu Embody Runners up", async (t) => {
   const session = await start(undefined, t);
   assert.equal((await session.run("jobs", "list", "--repo", "other/site")).stdout, "no jobs match\n");
   assert.deepEqual(JSON.parse((await session.run("jobs", "list", "--repo", "other/site", "--json")).stdout), { jobs: [] });
@@ -69,12 +69,12 @@ test("jobs list of nothing, a page the API does not know, and an org that has no
   assert.equal(empty.exit, 0, empty.stderr);
   assert.equal(
     empty.stdout,
-    "no jobs match\nnext: install the Embody GitHub App on your GitHub organization if you haven't yet, then run a job with runs-on: embody-…; its jobs are listed here once they run (an installation is seen at its first job)\n",
+    "no jobs match\nnext: install the TestMu Embody GitHub App on your GitHub organization if you haven't yet, then run a job with runs-on: embody-…; its jobs are listed here once they run (an installation is seen at its first job)\n",
   );
   const view = JSON.parse((await session.run("jobs", "list", "--json")).stdout);
   assert.deepEqual(view.jobs, []);
   assert.equal(view.code, "RUNNERS_NOT_SET_UP");
-  assert.match(view.next_step, /^install the Embody GitHub App/);
+  assert.match(view.next_step, /^install the TestMu Embody GitHub App/);
 });
 
 test("jobs list of no job at all, when the API does not say the org is not set up, says no job has run yet", async (t) => {
@@ -82,7 +82,7 @@ test("jobs list of no job at all, when the API does not say the org is not set u
   session.fake.inject({ path: "/v1/github/jobs", status: 200, body: { jobs: [] }, times: 3 });
   const got = await session.run("jobs", "list");
   assert.equal(got.exit, 0, got.stderr);
-  assert.equal(got.stdout, "no job has run on Embody yet: run a workflow job with\n  runs-on: embody-2vcpu-ubuntu-2404\n");
+  assert.equal(got.stdout, "no job has run on TestMu Embody yet: run a workflow job with\n  runs-on: embody-2vcpu-ubuntu-2404\n");
   assert.deepEqual(JSON.parse((await session.run("jobs", "list", "--json")).stdout), { jobs: [] });
   assert.equal((await session.run("jobs", "list", "--repo", "acme/shop")).stdout, "no jobs match\n");
 });
@@ -104,11 +104,11 @@ test("jobs need an API that serves them; list works without them", async (t) => 
   }
   session.env.EMBODY_API_URL = session.fake.url;
   assert.equal((await session.run("list")).exit, 0);
-  const notAvailable = { error: "Embody Runners is not available here", code: "RUNNERS_NOT_AVAILABLE", next_step: "point embody runners at the default Embody API URL" };
+  const notAvailable = { error: "TestMu Embody Runners is not available here", code: "RUNNERS_NOT_AVAILABLE", next_step: "point embody runners at the default TestMu Embody API URL" };
   session.fake.inject({ path: "/v1/github/jobs", status: 404, body: notAvailable });
   assert.equal(
     (await session.run("jobs", "list")).stderr,
-    "error: RUNNERS_NOT_AVAILABLE: list jobs: Embody Runners is not available here\nnext: point embody runners at the default Embody API URL\n",
+    "error: RUNNERS_NOT_AVAILABLE: list jobs: TestMu Embody Runners is not available here\nnext: point embody runners at the default TestMu Embody API URL\n",
   );
 });
 

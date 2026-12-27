@@ -1,4 +1,4 @@
-// Shared by the runners-*.test.js files: the SDK's fake Embody API, and embody runners run in process against it.
+// Shared by the runners-*.test.js files: the SDK's fake TestMu Embody API, and embody runners run in process against it.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdtempSync } from "node:fs";
@@ -107,7 +107,7 @@ export async function serve(handler, t) {
   return { url: `http://127.0.0.1:${server.address().port}`, requests };
 }
 
-// An Embody API from before Embody Runners: it checks no key, and answers every GitHub route with its router's plain 404.
+// A TestMu Embody API from before TestMu Embody Runners: it checks no key, and answers every GitHub route with its router's plain 404.
 export async function apiWithoutJobs(t) {
   return serve((request, response) => {
     if (request.url === "/v1/templates") return response.end("{}");
