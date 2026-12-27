@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { table } from "./output.js";
 
-export const NAME = "embody-runners";
-export const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+export const NAME = "embody runners";
+export const VERSION = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
 
 export const EXIT_OK = 0;
 export const EXIT_FAILED = 1;

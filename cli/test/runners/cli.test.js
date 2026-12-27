@@ -3,11 +3,11 @@ import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { commands } from "../lib/commands.js";
+import { commands } from "../../lib/runners/commands.js";
 import { ALICE_KEY, has, lacks, serve, sessions, start } from "./helpers.js";
 
-const bin = fileURLToPath(new URL("../bin/embody-runners.js", import.meta.url));
-const VERSION = JSON.parse((await import("node:fs")).readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+const bin = fileURLToPath(new URL("../../bin/embody.js", import.meta.url));
+const VERSION = JSON.parse((await import("node:fs")).readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
 
 test("help lists every command and calls no API", async (t) => {
   const session = await start(undefined, t);
@@ -15,20 +15,20 @@ test("help lists every command and calls no API", async (t) => {
     const got = await session.run(...args);
     assert.equal(got.exit, 0, got.stderr);
     assert.equal(got.stderr, "");
-    has(got.stdout, `embody-runners ${VERSION}: `, "runs-on", "embody-runners setup");
-    for (const known of commands) has(got.stdout, `  embody-runners ${known.name} `);
+    has(got.stdout, `embody runners ${VERSION}: `, "runs-on", "embody runners setup");
+    for (const known of commands) has(got.stdout, `  embody runners ${known.name} `);
   }
   for (const args of [["jobs"], ["jobs", "--help"], ["jobs", "-h"], ["help", "jobs"]]) {
     const got = await session.run(...args);
     assert.equal(got.exit, 0, got.stderr);
-    has(got.stdout, "embody-runners jobs list ", "embody-runners jobs view ", "embody-runners jobs logs ", "embody-runners jobs metrics ");
-    lacks(got.stdout, "embody-runners usage", "embody-runners list ");
+    has(got.stdout, "embody runners jobs list ", "embody runners jobs view ", "embody runners jobs logs ", "embody runners jobs metrics ");
+    lacks(got.stdout, "embody runners usage", "embody runners list ");
   }
-  has((await session.run("auth")).stdout, "embody-runners auth login ", "embody-runners auth status ", "embody-runners auth logout ");
+  has((await session.run("auth")).stdout, "embody runners auth login ", "embody runners auth status ", "embody runners auth logout ");
   for (const args of [["list", "--help"], ["help", "list"]]) {
     const got = await session.run(...args);
     assert.equal(got.exit, 0);
-    has(got.stdout, "usage: embody-runners list [--org]", "Example: embody-runners list ", "--org ", "--state VALUE", "--search VALUE", "--limit VALUE",
+    has(got.stdout, "usage: embody runners list [--org]", "Example: embody runners list ", "--org ", "--state VALUE", "--search VALUE", "--limit VALUE",
       "--before VALUE", "--json ", "--api-url VALUE");
   }
   assert.deepEqual(session.fake.requests, []);
@@ -38,7 +38,7 @@ test("the examples in help work", async (t) => {
   const session = await start({ github: true, orgScope: true }, t);
   for (const known of commands) {
     if (!known.example) continue;
-    const [words, input] = known.example.replace(/^embody-runners /, "").split(" < ");
+    const [words, input] = known.example.replace(/^embody runners /, "").split(" < ");
     const args = words.split(" ").map((word) => (word.startsWith("lse-github-runner-") ? sessions(session.fake)[0] : word));
     assert.ok(words.startsWith(known.name), known.example);
     if (known.name === "jobs logs") session.fake.appendJobLines(9004, ["done"], { end: true });
@@ -49,7 +49,7 @@ test("the examples in help work", async (t) => {
 
 test("version", async (t) => {
   const session = await start(undefined, t);
-  for (const args of [["version"], ["--version"]]) assert.equal((await session.run(...args)).stdout, `embody-runners ${VERSION}\n`);
+  for (const args of [["version"], ["--version"]]) assert.equal((await session.run(...args)).stdout, `embody runners ${VERSION}\n`);
   assert.deepEqual(JSON.parse((await session.run("version", "--json")).stdout), { version: VERSION });
 });
 
@@ -84,8 +84,8 @@ test("a command line the CLI cannot read is a usage error, and calls no API", as
     const got = await session.run(...args);
     assert.equal(got.exit, 2, `${args.join(" ")}: ${got.stderr}`);
     assert.equal(got.stdout, "");
-    let next = "next: embody-runners --help\n";
-    for (const known of commands) if (`${args.join(" ")} `.startsWith(`${known.name} `)) next = `next: embody-runners ${known.name} --help\n`;
+    let next = "next: embody runners --help\n";
+    for (const known of commands) if (`${args.join(" ")} `.startsWith(`${known.name} `)) next = `next: embody runners ${known.name} --help\n`;
     has(got.stderr, "error: USAGE: ", want, next);
   }
   assert.deepEqual(session.fake.requests, []);
@@ -94,12 +94,12 @@ test("a command line the CLI cannot read is a usage error, and calls no API", as
 test("with --json an error is JSON on stdout", async (t) => {
   const session = await start(undefined, t);
   const cases = [
-    { args: ["usage", "--json", "extra"], exit: 2, want: { code: "USAGE", message: "usage takes 0 argument(s), not 1", next_step: "embody-runners usage --help" } },
+    { args: ["usage", "--json", "extra"], exit: 2, want: { code: "USAGE", message: "usage takes 0 argument(s), not 1", next_step: "embody runners usage --help" } },
     { args: ["get", "lse-github-runner-none", "--json"], exit: 1,
       want: { code: "NOT_FOUND", message: "get lease lse-github-runner-none: lease not found",
-        next_step: "`embody-runners list` shows your sessions. A session can be read only by the user its GitHub App installation is connected to" } },
+        next_step: "`embody runners list` shows your sessions. A session can be read only by the user its GitHub App installation is connected to" } },
     { signedOut: true, args: ["usage", "--json"], exit: 3,
-      want: { code: "NO_CREDENTIALS", message: "not signed in", next_step: "run `embody-runners auth login`, or set LT_USERNAME and LT_ACCESS_KEY" } },
+      want: { code: "NO_CREDENTIALS", message: "not signed in", next_step: "run `embody runners auth login`, or set LT_USERNAME and LT_ACCESS_KEY" } },
   ];
   for (const { args, exit, want, signedOut } of cases) {
     if (signedOut) session.signOut();
@@ -211,7 +211,7 @@ test("every call is a GET with the caller's own credentials and the CLI's user a
 // Async: the fake answers on this process's event loop.
 function runBin(args, env) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [bin, ...args], { env });
+    const child = spawn(process.execPath, [bin, "runners", ...args], { env });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (chunk) => (stdout += chunk));

@@ -3,14 +3,14 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { homedir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { configPath, save } from "../lib/config.js";
+import { configPath, save } from "../../lib/runners/config.js";
 import { ALICE_KEY, ALICE_TOKEN, has, lacks, row, start } from "./helpers.js";
 
 const savedPath = (session) => join(session.home, ".config", "embody", "config.json");
-const signInNext = "next: check the username and access key, then run `embody-runners auth login`\n";
+const signInNext = "next: check the username and access key, then run `embody runners auth login`\n";
 const needs =
   "error: USAGE: auth login needs --username (or LT_USERNAME), and the access key on standard input with --access-key-stdin (or in LT_ACCESS_KEY)\n" +
-  "next: embody-runners auth login --help\n";
+  "next: embody runners auth login --help\n";
 
 test("auth login checks the key and saves it for its owner only", async (t) => {
   const cases = [
@@ -83,7 +83,7 @@ test("auth status says who is signed in and from where", async (t) => {
     { name: "the environment over the saved sign-in", saved: { username: "bob", access_key: "fake-access-key-bob" }, vars: { LT_USERNAME: "alice", LT_ACCESS_KEY: ALICE_KEY },
       user: "alice", source: "environment" },
     { name: "a token", vars: { EMBODY_TOKEN: ALICE_TOKEN }, user: "the token in EMBODY_TOKEN", source: "environment" },
-    { name: "nobody", exit: 3, error: "error: NO_CREDENTIALS: not signed in\nnext: run `embody-runners auth login`, or set LT_USERNAME and LT_ACCESS_KEY\n" },
+    { name: "nobody", exit: 3, error: "error: NO_CREDENTIALS: not signed in\nnext: run `embody runners auth login`, or set LT_USERNAME and LT_ACCESS_KEY\n" },
     { name: "a saved key that no longer works", saved: { username: "alice", access_key: "fake-access-key-old" }, savedForApi: true, exit: 3,
       error: `error: UNAUTHORIZED: check the credentials: unknown API key\n${signInNext}` },
     { name: "a token that does not work", vars: { EMBODY_TOKEN: "fake-token-nobody-has" }, exit: 3, error: `error: UNAUTHORIZED: check the credentials: unknown API key\n${signInNext}` },
@@ -240,7 +240,7 @@ test("a saved key goes only to the API it was saved for, and a key from the envi
     assert.deepEqual(sent, []);
     const url = args[2] ?? otherApi;
     assert.equal(got.stderr, `error: NO_CREDENTIALS: not signed in at ${url}: the saved sign-in is for ${testApi}\n` +
-      `next: run \`embody-runners auth login --api-url ${url}\`, or set LT_USERNAME and LT_ACCESS_KEY\n`);
+      `next: run \`embody runners auth login --api-url ${url}\`, or set LT_USERNAME and LT_ACCESS_KEY\n`);
   }
   for (const args of [["usage"], ["usage", "--api-url", `${testApi}/`]]) {
     const got = await session.run(...args);

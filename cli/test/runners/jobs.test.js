@@ -3,12 +3,12 @@ import { Writable } from "node:stream";
 import test from "node:test";
 import { apiWithoutJobs, firstCells, has, lacks, row, serve, sessions, start, waitFor } from "./helpers.js";
 
-const noJobsNext = "next: the Embody API at this URL does not serve GitHub jobs; `embody-runners list` works without them\n";
-const jobNext = "next: `embody-runners jobs list` shows the jobs you can see\n";
+const noJobsNext = "next: the Embody API at this URL does not serve GitHub jobs; `embody runners list` works without them\n";
+const jobNext = "next: `embody runners jobs list` shows the jobs you can see\n";
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
 const LIVE = "== step 1: Set up job ==\nCurrent runner version: 2.300.0\nRunner name: embody-runner-9004\n== step 2: Run tests ==\n> example-app@1.0.0 test\n";
 const cutShort =
-  "(the job is over, and its last lines may be missing here: `embody-runners jobs logs 9004` prints the whole log, which is kept a few minutes after the end)\n";
+  "(the job is over, and its last lines may be missing here: `embody runners jobs logs 9004` prints the whole log, which is kept a few minutes after the end)\n";
 
 test("jobs list shows the jobs the caller may see, newest first, by filter and page", async (t) => {
   const session = await start(undefined, t);
@@ -69,7 +69,7 @@ test("jobs list of nothing, a page the API does not know, and an org that has no
   assert.equal(empty.exit, 0, empty.stderr);
   assert.equal(
     empty.stdout,
-    "no jobs match\nnext: install the Embody GitHub App on your GitHub organization, then run `embody-runners setup`; jobs with runs-on: embody-… are listed here once they run\n",
+    "no jobs match\nnext: install the Embody GitHub App on your GitHub organization if you haven't yet, then run a job with runs-on: embody-…; its jobs are listed here once they run (an installation is seen at its first job)\n",
   );
   const view = JSON.parse((await session.run("jobs", "list", "--json")).stdout);
   assert.deepEqual(view.jobs, []);
@@ -104,11 +104,11 @@ test("jobs need an API that serves them; list works without them", async (t) => 
   }
   session.env.EMBODY_API_URL = session.fake.url;
   assert.equal((await session.run("list")).exit, 0);
-  const notAvailable = { error: "Embody Runners is not available here", code: "RUNNERS_NOT_AVAILABLE", next_step: "point embody-runners at the default Embody API URL" };
+  const notAvailable = { error: "Embody Runners is not available here", code: "RUNNERS_NOT_AVAILABLE", next_step: "point embody runners at the default Embody API URL" };
   session.fake.inject({ path: "/v1/github/jobs", status: 404, body: notAvailable });
   assert.equal(
     (await session.run("jobs", "list")).stderr,
-    "error: RUNNERS_NOT_AVAILABLE: list jobs: Embody Runners is not available here\nnext: point embody-runners at the default Embody API URL\n",
+    "error: RUNNERS_NOT_AVAILABLE: list jobs: Embody Runners is not available here\nnext: point embody runners at the default Embody API URL\n",
   );
 });
 
@@ -130,7 +130,7 @@ test("jobs view shows a job with its steps and their durations", async (t) => {
     assert.equal(got.exit, 0, got.stderr);
     for (const cells of [...want, ...(steps ?? [])]) assert.deepEqual(row(got.stdout, cells[0]), cells);
     if (!steps) lacks(got.stdout, "STEP");
-    const note = "These are the steps as the job started: `embody-runners jobs logs 9004 --follow` shows the step it is on.\n";
+    const note = "These are the steps as the job started: `embody runners jobs logs 9004 --follow` shows the step it is on.\n";
     assert.equal(got.stdout.endsWith(note), id === "9004");
     const job = JSON.parse((await session.run("jobs", "view", id, "--json")).stdout);
     assert.equal(String(job.id), id);
@@ -304,7 +304,7 @@ test("jobs logs says why a job has no output here", async (t) => {
   session.fake.inject(gone);
   recent.fake.inject(gone);
   const cases = [
-    { who: session, args: ["9005"], want: "error: CONFLICT: read job output: the job has no output yet\nnext: `embody-runners jobs logs 9005 --follow` waits for the job to start\n" },
+    { who: session, args: ["9005"], want: "error: CONFLICT: read job output: the job has no output yet\nnext: `embody runners jobs logs 9005 --follow` waits for the job to start\n" },
     { who: session, args: ["9002"],
       want: "error: GONE: read job output: the job is over\nnext: read the job's log on GitHub: https://github.com/example-org/example-app/actions/runs/7001/job/9002\n" },
     { who: recent, args: ["9002", "--follow"],
@@ -435,7 +435,7 @@ test("jobs metrics leaves out the disk of a machine that does not report it", as
 test("jobs metrics says why a job has none", async (t) => {
   const session = await start(undefined, t);
   const cases = [
-    ["9005", 1, "", "error: NOT_FOUND: job 9005 has no runner session, so it has no metrics\nnext: metrics start when a runner takes the job; `embody-runners jobs view` shows whether one has\n"],
+    ["9005", 1, "", "error: NOT_FOUND: job 9005 has no runner session, so it has no metrics\nnext: metrics start when a runner takes the job; `embody runners jobs view` shows whether one has\n"],
     ["4242", 1, "", `error: NOT_FOUND: get job 4242: unknown GitHub job\n${jobNext}`],
     ["9003", 0, "job 9003 has no samples\n", ""],
     ["9004", 0, "job 9004 has no samples yet\n", ""],

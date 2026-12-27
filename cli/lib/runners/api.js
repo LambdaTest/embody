@@ -7,16 +7,16 @@ const MAX_METRICS_PAGES = 150;
 export const NOT_SET_UP = "RUNNERS_NOT_SET_UP";
 
 export const hints = {
-  signIn: "check the username and access key, then run `embody-runners auth login`",
-  session: "`embody-runners list` shows your sessions. A session can be read only by the user its GitHub App installation is connected to",
-  job: "`embody-runners jobs list` shows the jobs you can see",
+  signIn: "check the username and access key, then run `embody runners auth login`",
+  session: "`embody runners list` shows your sessions. A session can be read only by the user its GitHub App installation is connected to",
+  job: "`embody runners jobs list` shows the jobs you can see",
   orgScope: "leave --org out to list your own sessions",
-  noJobs: "the Embody API at this URL does not serve GitHub jobs; `embody-runners list` works without them",
+  noJobs: "the Embody API at this URL does not serve GitHub jobs; `embody runners list` works without them",
   network: "check the network and the API URL, then retry",
   redirect: "the API URL redirects, and the CLI does not follow a redirect with your credentials: set the URL it leads to",
   notSetUp:
-    "install the Embody GitHub App on your GitHub organization, then run `embody-runners setup`; jobs with runs-on: embody-… are listed here once they run",
-  noJobYet: "no job has run on Embody yet: run a workflow job with runs-on: embody-2vcpu-ubuntu-2404, then `embody-runners jobs list` shows it",
+    "install the Embody GitHub App on your GitHub organization if you haven't yet, then run a job with runs-on: embody-…; its jobs are listed here once they run (an installation is seen at its first job)",
+  noJobYet: "no job has run on Embody yet: run a workflow job with runs-on: embody-2vcpu-ubuntu-2404, then `embody runners jobs list` shows it",
 };
 
 export class RunnerError extends Error {

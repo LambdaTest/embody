@@ -44,8 +44,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           registry-url: "https://registry.npmjs.org"
+      - run: npm ci --no-audit --no-fund
       - run: npm test
       - name: Pick the version
         id: version
@@ -66,7 +67,7 @@ jobs:
       - name: Publish @testmuai/embody-skill
         run: |
           npm pkg set name=@testmuai/embody-skill description="Installs the TestMu Embody skills (embody, embody-browser) for Claude Code, Codex CLI and Gemini CLI. For the MCP server too, use npx @testmuai/embody."
-          npm pkg delete bin.embody mcpName
+          npm pkg delete bin.embody mcpName dependencies
           npm pkg set bin.embody-skill=bin/embody-skill.js
           npm publish --provenance --access public
         env:

@@ -1,4 +1,4 @@
-// Shared by the runners-*.test.js files: the SDK's fake Embody API, and embody-runners run in process against it.
+// Shared by the runners-*.test.js files: the SDK's fake Embody API, and embody runners run in process against it.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdtempSync } from "node:fs";
@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { startFake } from "@testmuai/embody-sdk/fake";
-import { run } from "../lib/cli.js";
+import { run } from "../../lib/runners/cli.js";
 
 export const ALICE_KEY = "fake-access-key-alice";
 export const ALICE_TOKEN = Buffer.from(`alice:${ALICE_KEY}`).toString("base64");
