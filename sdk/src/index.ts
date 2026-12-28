@@ -1,4 +1,5 @@
-export { Client, LeasesAPI, version, defaultBaseUrl, type ClientOptions, type CreateLeaseOptions } from './client.ts';
+export { Client, LeasesAPI, version, defaultBaseUrl, type ClientOptions, type CreateLeaseOptions, type LeasePage, type ListLeasesOptions } from './client.ts';
+export { GitHubAPI, GitHubJobsAPI, GitHubRunnersAPI, JobLogs, keptLine, type JobLogsOptions, type JobLogsStop, type JobPage, type ListJobsOptions, type ListRunnersOptions } from './github.ts';
 export { AgentInfraError, type ErrorCode, type ErrorDetails } from './errors.ts';
 export { AppsAPI, FilesAPI, InputAPI, Lease, ProcessAPI, ScreenAPI, SimulatorAPI, UiAPI, type DeviceLogs, type LookResult, type Screenshot, type WaitOptions } from './lease.ts';
 export { appFileType, checkAppType, entitlementPreflight, type AppFileType, type AppSource } from './apps.ts';

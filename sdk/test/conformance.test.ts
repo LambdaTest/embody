@@ -148,6 +148,10 @@ class Runner {
         return this.clientOp(rest, args);
       case 'templates':
         return this.client.templates();
+      case 'usage':
+        return this.client.usage();
+      case 'github':
+        return this.githubOp(rest, args);
       case 'leases':
         return this.leasesOp(step, rest, args);
       case 'lease':
@@ -265,6 +269,27 @@ class Runner {
       }
     }
     assert.fail(`unknown op leases.${name}`);
+  }
+
+  async githubOp(name: string, args: Args): Promise<unknown> {
+    switch (name) {
+      case 'jobs.list': {
+        const page = await this.client.github.jobs.list(defined({ limit: args.limit, before: args.before, status: args.status, machine: args.machine }));
+        return { jobs: page.jobs, next_before: page.nextBefore };
+      }
+      case 'jobs.get':
+        return this.client.github.jobs.get(args.id);
+      case 'jobs.logs': {
+        const logs = this.client.github.jobs.logs(args.id, defined({ after: args.after, follow: args.follow, quietMs: args.quiet_ms, retryWaitMs: args.retry_wait_ms }));
+        const lines = await logs.lines();
+        return defined({ lines, stop: logs.stop, next_step: logs.nextStep });
+      }
+      case 'runners.list': {
+        const page = await this.client.github.runners.list(defined({ limit: args.limit, before: args.before }));
+        return { lease_ids: page.leases.map((lease) => lease.id), next_before: page.nextBefore };
+      }
+    }
+    assert.fail(`unknown op github.${name}`);
   }
 
   async leaseOp(step: Step, name: string, args: Args): Promise<unknown> {

@@ -4,6 +4,7 @@ export type ErrorCode =
   | 'NOT_FOUND'
   | 'INVALID_ARGUMENT'
   | 'CONFLICT'
+  | 'GONE'
   | 'IDEMPOTENCY_MISMATCH'
   | 'LEASE_NOT_READY'
   | 'LEASE_ENDED'
@@ -113,6 +114,8 @@ function codeForStatus(status: number, message: string): ErrorCode {
       return 'NOT_FOUND';
     case 409:
       return 'CONFLICT';
+    case 410:
+      return 'GONE';
     case 429:
       return 'RATE_LIMITED';
     case 501:

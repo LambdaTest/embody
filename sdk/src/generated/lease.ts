@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/v1/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The org's credits, left and used today (UTC), and its leases running and queued against its plan's limit
+         * @description GitHub runner sessions have a limit of their own and are not counted in `concurrency`.
+         */
+        get: operations["getUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/templates": {
         parameters: {
             query?: never;
@@ -31,7 +51,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's leases, newest first, 50 per page */
+        /**
+         * The caller's leases, newest first, 50 per page
+         * @description Any other query parameter is refused with 400. Browser sessions and GitHub runner sessions (templates
+         *     `github-runner`, `github-runner-mac`) are listed only with `browser=true`; there is no template filter, so a
+         *     runner session list asks `q=lse-github-runner&browser=true` and keeps those two templates.
+         */
         get: operations["listLeases"];
         put?: never;
         /**
@@ -260,12 +285,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/github/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The GitHub Actions jobs of the caller's org that ran on Embody runners, newest first, without their steps
+         * @description Served only where the service runs its GitHub App; elsewhere every `/v1/github/` path answers 404 with `code`
+         *     `RUNNERS_NOT_AVAILABLE` and a `next_step` (an older service: a plain-text 404). With org jobs
+         *     off, the jobs of the GitHub App installation connected to the caller. Any other query parameter is refused
+         *     with 400. `next_before` is set when the page is full.
+         */
+        get: operations["listGitHubJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/github/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description GitHub's ID of the job; every attempt of a job has its own */
+                id: components["parameters"]["GitHubJobId"];
+            };
+            cookie?: never;
+        };
+        /** One job of the caller's org, with its steps as its last webhook told them */
+        get: operations["getGitHubJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/github/jobs/{id}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description GitHub's ID of the job; every attempt of a job has its own */
+                id: components["parameters"]["GitHubJobId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A running job's live output as server-sent events, or a finished job's kept log as plain text
+         * @description Live: `event: line` with `id: <seq>` and a `GitHubJobLogLine` as data, a `: keep-alive` comment every 15 s,
+         *     and `event: end` once the job is over. The stream ends after 30 minutes; reconnect with `Last-Event-ID` (or
+         *     `after`) set to the last `seq` read. Finished: the whole log GitHub had, `text/plain`, a timestamp and a space
+         *     before each line's text, numbered apart from the live output. While the log may still be kept, 409 (a Linux
+         *     job's output still streams for a while); a log that was not kept is 404, and only the job's GitHub `url` has
+         *     it. Where the service signs CDN links, 410 once the log is kept and `GET /v1/github/jobs/{id}` has `log_url`.
+         *     An older service answers 410 for a finished job until its log is kept, and when it was not.
+         */
+        get: operations["getGitHubJobLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
-         * @description `lse-<kind>-<ULID>`; kind is real-android, real-ios, virt-android, desktop-macos or desktop-linux
+         * @description `lse-<kind>-<ULID>`; kind is real-android, real-ios, virt-android, desktop-macos or desktop-linux, or for a GitHub runner session github-runner
          * @example lse-real-android-01JDQ8Z3K4M9X2R7T5VBN6PQ8W
          */
         LeaseId: string;
@@ -458,6 +555,16 @@ export interface components {
              * @description View-only live view, 1 h TTL
              */
             viewer_url?: string;
+            /** @description How an ended lease went, as the dashboard shows it; null until the lease ends */
+            result?: string | null;
+            /** @description A note on how the lease ended, when the service has one */
+            end_remark?: string;
+            /** @description The LambdaTest user who owns the lease */
+            user_id?: number;
+            /** @description What the lease has cost so far; null while billing cannot say */
+            credits_used?: number | null;
+            /** @description What a minute of the lease's machine costs; null while billing cannot say */
+            credits_per_min?: number | null;
         };
         StartRecordingRequest: {
             /**
@@ -587,6 +694,8 @@ export interface components {
             /** @description What is left of the quota; at 0 the machine has no internet */
             remaining_bytes?: number;
             minutes: components["schemas"]["MetricMinute"][];
+            /** @description A GitHub runner session's own 5-second samples over the page's minutes, oldest first; absent for any other lease */
+            samples?: components["schemas"]["MetricSample"][];
             /**
              * Format: date-time
              * @description The `from` of the next page, or null
@@ -596,6 +705,146 @@ export interface components {
         LeaseList: {
             leases: components["schemas"]["Lease"][];
             next_before?: string;
+            /** @description Every lease the scope holds, whatever the page */
+            total?: number;
+        };
+        /**
+         * @description A list filter over state and release reason: queued (queued, provisioning), running (ready, recovering,
+         *     releasing), and of ended leases stopped (user, credits), idle_timeout, error (setup, capacity, device lost,
+         *     billing) and completed (any other end).
+         * @enum {string}
+         */
+        LeaseListStatus: "queued" | "running" | "completed" | "idle_timeout" | "stopped" | "error";
+        /** @description One 5-second sample of a GitHub job's machine. A machine that reports no disk leaves the disk fields out. */
+        MetricSample: {
+            /** Format: date-time */
+            time: string;
+            cpu_pct: number;
+            mem_used_bytes: number;
+            mem_total_bytes: number;
+            /** @description Bits per second since the sample before */
+            net_rx_bps: number;
+            /** @description Bits per second since the sample before */
+            net_tx_bps: number;
+            disk_used_bytes?: number;
+            disk_total_bytes?: number;
+            disk_read_bytes_per_second?: number;
+            disk_write_bytes_per_second?: number;
+        };
+        Usage: {
+            credits: components["schemas"]["UsageCredits"];
+            concurrency: components["schemas"]["UsageConcurrency"];
+        };
+        UsageCredits: {
+            /** @description What the org has left to spend */
+            available: number;
+            /** @description What its leases created today (UTC), runner sessions too, have been charged so far (a running lease every 5 minutes); null when it cannot be read */
+            used_today: number | null;
+        };
+        /** @description The org's leases against its plan's limit; GitHub runner sessions are left out */
+        UsageConcurrency: {
+            running: number;
+            queued: number;
+            /** @description How many leases its plan runs at once */
+            limit: number;
+        };
+        /** @enum {string} */
+        GitHubJobStatus: "queued" | "in_progress" | "completed";
+        /** @enum {string} */
+        GitHubJobConclusion: "success" | "failure" | "neutral" | "cancelled" | "skipped" | "timed_out" | "action_required";
+        /** @description A GitHub Actions job as its webhooks told it. Its ID is GitHub's; every attempt of a job has its own. */
+        GitHubJob: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            workflow: string;
+            /** @description owner/name */
+            repository: string;
+            /** @description The job on GitHub */
+            url: string;
+            /** @description The Embody runner label the job asked for */
+            label: string;
+            status: components["schemas"]["GitHubJobStatus"];
+            /** @description GitHub's (a GitHubJobConclusion), "" until the job is completed */
+            conclusion: string;
+            branch: string;
+            commit: string;
+            run: components["schemas"]["GitHubJobRun"];
+            runner: components["schemas"]["GitHubJobRunner"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            started_at: string | null;
+            /**
+             * Format: date-time
+             * @description Null until the job ends
+             */
+            completed_at: string | null;
+            /** @description Null until a runner takes the job */
+            queued_seconds: number | null;
+            /** @description Null until the job ends */
+            duration_seconds: number | null;
+            /** @description What its runner session has cost so far; null before it has one, and while billing cannot say */
+            credits_used: number | null;
+            /** @description A minute of its machine; null before it has a session, and while billing cannot say */
+            credits_per_min: number | null;
+            /** @description The first step that failed, null while none has */
+            failed_step: components["schemas"]["GitHubFailedStep"] | null;
+            /** @description GET of one job only, never in a list */
+            steps?: components["schemas"]["GitHubJobStep"][];
+            /** @description GET of one finished job only, once its log is kept, where the service signs CDN links; opens without credentials for 30 minutes. Never send the account's Authorization to it. */
+            log_url?: string;
+        };
+        GitHubJobRun: {
+            /** Format: int64 */
+            id: number;
+            attempt: number;
+        };
+        /** @description The runner that has the job and its session; both "" before a runner takes it */
+        GitHubJobRunner: {
+            name: string;
+            lease_id: string;
+        };
+        GitHubFailedStep: {
+            number: number;
+            name: string;
+        };
+        GitHubJobStep: {
+            number: number;
+            name: string;
+            status: components["schemas"]["GitHubJobStatus"];
+            /** @description success, failure, cancelled or skipped; "" until the step is completed */
+            conclusion: string;
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            completed_at: string | null;
+            duration_seconds: number | null;
+        };
+        GitHubJobList: {
+            jobs: components["schemas"]["GitHubJob"][];
+            /**
+             * Format: int64
+             * @description The `before` of the next page; set when the page is full
+             */
+            next_before?: number;
+            /** @description `RUNNERS_NOT_SET_UP` on an empty list of an org with no GitHub App installation connected and no job seen */
+            code?: string;
+            /** @description With `code`, how to set Embody Runners up */
+            next_step?: string;
+        };
+        /**
+         * @description One line of a job's output. `seq` counts the job's lines from 1. A finished job's kept log has no steps, its
+         *     `time` comes from GitHub's timestamp on the line (empty when it has none), and its lines are numbered apart
+         *     from the live output's.
+         */
+        GitHubJobLogLine: {
+            /** Format: int64 */
+            seq: number;
+            time?: string;
+            step?: number;
+            step_name?: string;
+            text: string;
         };
     };
     responses: {
@@ -647,6 +896,8 @@ export interface components {
     };
     parameters: {
         LeaseId: components["schemas"]["LeaseId"];
+        /** @description GitHub's ID of the job; every attempt of a job has its own */
+        GitHubJobId: number;
         /**
          * @description Per org, kept 24 h once the lease exists. A retry with the same key returns the same lease. Proposed: a
          *     retry whose body differs answers 409 `IDEMPOTENCY_MISMATCH` (today the earlier lease is returned whatever
@@ -660,6 +911,28 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The org's usage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
     listTemplates: {
         parameters: {
             query?: never;
@@ -687,6 +960,17 @@ export interface operations {
             query?: {
                 /** @description The `next_before` of the previous page */
                 before?: string;
+                limit?: number;
+                /** @description `org` lists every lease of the caller's org; 403 `ORG_SCOPE_DISABLED` while the service has it off */
+                scope?: "mine" | "org";
+                /** @description Comma-separated or repeated */
+                status?: components["schemas"]["LeaseListStatus"][];
+                /** @description The agent client that made the lease; comma-separated or repeated, at most 20 */
+                agent?: string[];
+                /** @description A part of the lease's name or ID, in any case */
+                q?: string;
+                /** @description Include browser and GitHub runner sessions */
+                browser?: boolean;
             };
             header?: never;
             path?: never;
@@ -703,7 +987,17 @@ export interface operations {
                     "application/json": components["schemas"]["LeaseList"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            /** @description `ORG_SCOPE_DISABLED`: `scope=org` while the service lists only the caller's own leases */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     createLease: {
@@ -1203,6 +1497,154 @@ export interface operations {
             };
             /** @description `APP_STORAGE_UNAVAILABLE`: app storage or the re-signer did not answer. Without that code: the device did not install the app */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGitHubJobs: {
+        parameters: {
+            query?: {
+                /** @description A job's status or, as GitHub's runs API does, its conclusion; comma-separated or repeated */
+                status?: ("queued" | "in_progress" | "completed" | "success" | "failure" | "neutral" | "cancelled" | "skipped" | "timed_out" | "action_required")[];
+                conclusion?: components["schemas"]["GitHubJobConclusion"];
+                /** @description owner/name; comma-separated or repeated */
+                repository?: string[];
+                /** @description The jobs on that machine's labels; comma-separated or repeated */
+                machine?: ("linux" | "mac")[];
+                /** @description A part of the job's name, workflow, repository or branch, in any case */
+                q?: string;
+                run_id?: number;
+                /** @description The job that ran in this runner session */
+                lease_id?: string;
+                /** @description The `next_before` of the previous page; 400 when it is not a job of this list */
+                before?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of jobs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubJobList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description The service runs no GitHub App, `code` `RUNNERS_NOT_AVAILABLE` (an older service answers plain text, no JSON body) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGitHubJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description GitHub's ID of the job; every attempt of a job has its own */
+                id: components["parameters"]["GitHubJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubJob"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description No such job for this caller, or `RUNNERS_NOT_AVAILABLE` where the service runs no GitHub App */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGitHubJobLogs: {
+        parameters: {
+            query?: {
+                /** @description The `seq` of the last line read; `Last-Event-ID` wins when both are sent */
+                after?: number;
+            };
+            header?: {
+                "Last-Event-ID"?: number;
+            };
+            path: {
+                /** @description GitHub's ID of the job; every attempt of a job has its own */
+                id: components["parameters"]["GitHubJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live output, or the kept log */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                    "text/plain": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description No such job for this caller, or `RUNNERS_NOT_AVAILABLE` where the service runs no GitHub App */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nothing to read yet (no runner has the job, its machine is still starting, or the finished job's log may still be kept) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The job's log is kept and read from `log_url`; on an older service, the job is over and no log is kept here (yet) */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The job's machine did not answer */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

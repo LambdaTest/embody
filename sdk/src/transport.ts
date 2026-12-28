@@ -27,6 +27,7 @@ export interface RequestOptions {
   signal?: AbortSignal | undefined;
   // Safe to resend after a lost response: reads, releases, and creates carrying an Idempotency-Key.
   idempotent?: boolean;
+  redirect?: RequestInit['redirect'];
 }
 
 export interface RawResponse {
@@ -67,7 +68,7 @@ export class Transport {
       } catch (error) {
         if (error instanceof AgentInfraError && error.code === 'TIMEOUT') throw error;
         if (request.signal?.aborted) throw new AgentInfraError('TIMEOUT', `${request.context}: cancelled`, { cause: error });
-        const failure = new AgentInfraError('NETWORK', `${request.context}: ${(error as Error).message}`, { cause: error, nextStep: 'check the network and retry' });
+        const failure = this.networkError(request, error);
         if (!request.idempotent || attempt >= retry.maxRetries) throw failure;
         await sleep(backoff(attempt, retry), request.signal);
         continue;
@@ -86,11 +87,52 @@ export class Transport {
     }
   }
 
-  // The timeout covers the body too: a stalled or cut-off download fails here like a failed send.
-  private async once(request: RequestOptions): Promise<{ response: Response; body: Uint8Array }> {
+  // A body read as it comes, for hours if need be: the timeout covers only the answer's start, and nothing is resent.
+  // An answer of 300 or more is read whole and thrown as the error it carries.
+  async stream(request: RequestOptions): Promise<Response> {
+    const timeoutMs = request.timeoutMs ?? this.options.timeoutMs;
+    const started = new AbortController();
+    const timer = setTimeout(() => started.abort(), timeoutMs);
+    const signal = request.signal ? AbortSignal.any([request.signal, started.signal]) : started.signal;
+    let response: Response;
+    try {
+      response = await this.options.fetch(request.url, {
+        method: request.method,
+        headers: this.headers(request),
+        signal,
+        ...(request.redirect ? { redirect: request.redirect } : {}),
+        ...withoutFetchLimit(),
+      });
+    } catch (error) {
+      if (request.signal?.aborted) throw new AgentInfraError('TIMEOUT', `${request.context}: cancelled`, { cause: error });
+      if (started.signal.aborted) throw new AgentInfraError('TIMEOUT', `${request.context}: no answer within ${timeoutMs} ms`, { cause: error });
+      throw this.networkError(request, error);
+    } finally {
+      clearTimeout(timer);
+    }
+    if (response.status < 300) return response;
+    const text = await response.text().catch(() => '');
+    throw errorFromResponse(response.status, text, response.headers, request.context);
+  }
+
+  // fetch's message for a header it refuses holds the header's value: the credential is cut out of the message, and
+  // an error that held it is not kept as the cause.
+  private networkError(request: RequestOptions, error: unknown): AgentInfraError {
+    const message = (error as Error).message;
+    const shown = secretForms(request.authorization ?? this.options.authorization).reduce((text, secret) => text.split(secret).join('[redacted]'), message);
+    return new AgentInfraError('NETWORK', `${request.context}: ${shown}`, { ...(shown === message ? { cause: error } : {}), nextStep: 'check the network and retry' });
+  }
+
+  private headers(request: RequestOptions): Record<string, string> {
     const headers: Record<string, string> = { 'user-agent': this.options.userAgent, ...request.headers };
     const authorization = request.authorization ?? this.options.authorization;
     if (authorization) headers.authorization = authorization;
+    return headers;
+  }
+
+  // The timeout covers the body too: a stalled or cut-off download fails here like a failed send.
+  private async once(request: RequestOptions): Promise<{ response: Response; body: Uint8Array }> {
+    const headers = this.headers(request);
     let body: RequestInit["body"];
     if (request.json !== undefined) {
       body = JSON.stringify(request.json);
@@ -112,6 +154,15 @@ export class Transport {
       throw error;
     }
   }
+}
+
+// The value as a message may show it: whole, without its scheme, escaped as JSON, and line by line; longest first.
+function secretForms(authorization: string): string[] {
+  const forms = new Set<string>();
+  for (const value of [authorization, authorization.replace(/^\S+\s+/, '').trim()]) {
+    for (const form of [value, JSON.stringify(value).slice(1, -1), ...value.split(/\r\n|\r|\n/)]) if (form) forms.add(form);
+  }
+  return [...forms].sort((a, b) => b.length - a.length);
 }
 
 function wrap(response: Response, body: Uint8Array): RawResponse {

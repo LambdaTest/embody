@@ -339,3 +339,53 @@ describe('OAuth', () => {
     }
   });
 });
+
+describe('fake lease list and GitHub jobs', () => {
+  it('refuses unknown list parameters as the service does', async () => {
+    const listed = await call('GET', '/v1/leases?template=ubuntu');
+    assert.equal(listed.status, 400);
+    assert.match(listed.json.error, /unknown query parameter "template"/);
+  });
+
+  it('answers every GitHub route with 404 RUNNERS_NOT_AVAILABLE unless started with github', async () => {
+    for (const path of ['/v1/github/jobs', '/v1/github/jobs/9004/logs', '/v1/github/usage']) {
+      const listed = await call('GET', path);
+      assert.equal(listed.status, 404);
+      assert.equal(listed.json.code, 'RUNNERS_NOT_AVAILABLE');
+      assert.match(listed.json.next_step, /default TestMu Embody API URL/);
+    }
+    const withJobs = await startFake({ github: true });
+    try {
+      const response = await fetch(`${withJobs.url}/v1/github/jobs?label=x`, { headers: { authorization: basic } });
+      assert.equal(response.status, 400);
+      const live = await fetch(`${withJobs.url}/v1/github/jobs/9004/logs`, { headers: { authorization: basic, 'last-event-id': '2' } });
+      assert.equal(live.headers.get('content-type'), 'text/event-stream');
+      const reader = live.body!.getReader();
+      const first = new TextDecoder().decode((await reader.read()).value);
+      assert.match(first, /^id: 3\nevent: line\ndata: \{"seq":3,/);
+      await reader.cancel();
+    } finally {
+      await withJobs.close();
+    }
+  });
+
+  it("answers a finished job's log with 409 while it may still be kept, and 404 once it was not", async () => {
+    const withJobs = await startFake({ github: true });
+    const status = async (id: number) => {
+      const response = await fetch(`${withJobs.url}/v1/github/jobs/${id}/logs`, { headers: { authorization: basic } });
+      const body = await response.text();
+      return [response.status, response.headers.get('content-type'), response.status === 200 ? body.split('\n').length : JSON.parse(body).next_step];
+    };
+    try {
+      assert.deepEqual(await status(9002), [404, 'application/json', "read it on GitHub, at the job's url"]);
+      withJobs.appendJobLines(9004, ['last'], { end: true, log: 'pending' });
+      assert.deepEqual(await status(9004), [409, 'application/json', 'retry in a few seconds']);
+      withJobs.setJobLog(9004, 'lost');
+      assert.equal((await status(9004))[0], 404);
+      withJobs.setJobLog(9004, 'kept');
+      assert.deepEqual(await status(9004), [200, 'text/plain; charset=utf-8', 5]);
+    } finally {
+      await withJobs.close();
+    }
+  });
+});

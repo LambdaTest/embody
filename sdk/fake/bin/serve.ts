@@ -21,6 +21,9 @@ const routes: Record<string, Handler> = {
   'POST /expire': (input) => fake.expire(input.id),
   'POST /exhaust-credits': (input) => fake.exhaustCredits(input.id),
   'POST /advance': (input) => fake.advance(input.ms),
+  'POST /github/append': (input) => fake.appendJobLines(input.id, input.texts ?? [], { end: input.end === true, ...(input.log ? { log: input.log } : {}) }),
+  'POST /github/log': (input) => fake.setJobLog(input.id, input.log),
+  'POST /github/cut': (input) => fake.cutJobStreams(input.id),
   'POST /never-prepare': (input) => {
     fake.lease(input.id).prepareDueAt = Number.MAX_SAFE_INTEGER;
   },

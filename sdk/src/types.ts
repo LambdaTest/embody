@@ -16,6 +16,21 @@ export type Recording = leaseComponents['schemas']['Recording'];
 export type RecordingStarted = leaseComponents['schemas']['RecordingStarted'];
 export type LeaseAppInstalled = leaseComponents['schemas']['LeaseAppInstalled'];
 export type ActivityEntry = leaseComponents['schemas']['ActivityEntry'];
+export type LeaseList = leaseComponents['schemas']['LeaseList'];
+export type LeaseListStatus = leaseComponents['schemas']['LeaseListStatus'];
+export type MetricSample = leaseComponents['schemas']['MetricSample'];
+export type Usage = leaseComponents['schemas']['Usage'];
+export type UsageCredits = leaseComponents['schemas']['UsageCredits'];
+export type UsageConcurrency = leaseComponents['schemas']['UsageConcurrency'];
+export type GitHubJob = leaseComponents['schemas']['GitHubJob'];
+export type GitHubJobList = leaseComponents['schemas']['GitHubJobList'];
+export type GitHubJobStatus = leaseComponents['schemas']['GitHubJobStatus'];
+export type GitHubJobConclusion = leaseComponents['schemas']['GitHubJobConclusion'];
+export type GitHubJobRun = leaseComponents['schemas']['GitHubJobRun'];
+export type GitHubJobRunner = leaseComponents['schemas']['GitHubJobRunner'];
+export type GitHubJobStep = leaseComponents['schemas']['GitHubJobStep'];
+export type GitHubFailedStep = leaseComponents['schemas']['GitHubFailedStep'];
+export type GitHubJobLogLine = leaseComponents['schemas']['GitHubJobLogLine'];
 
 // A read of a lease's activity log: its whole lines from the offset asked for, the offset to read from next and the
 // log's whole size.

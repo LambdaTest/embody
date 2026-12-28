@@ -4,6 +4,8 @@ export interface Reply {
   status: number;
   headers?: Record<string, string>;
   body?: Buffer | string | object | undefined;
+  // Writes the body itself after the headers, and ends it when it will: a stream of server-sent events.
+  stream?: (response: ServerResponse) => void;
 }
 
 export function json(status: number, body: object, headers: Record<string, string> = {}): Reply {
@@ -35,6 +37,11 @@ function payload(reply: Reply): Buffer | string | undefined {
 
 export function send(response: ServerResponse, reply: Reply): void {
   response.writeHead(reply.status, reply.headers ?? {});
+  if (reply.stream) {
+    response.flushHeaders();
+    reply.stream(response);
+    return;
+  }
   response.end(payload(reply));
 }
 
