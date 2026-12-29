@@ -8,7 +8,7 @@ const jobNext = "next: `embody runners jobs list` shows the jobs you can see\n";
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
 const LIVE = "== step 1: Set up job ==\nCurrent runner version: 2.300.0\nRunner name: embody-runner-9004\n== step 2: Run tests ==\n> example-app@1.0.0 test\n";
 const cutShort =
-  "(the job is over, and its last lines may be missing here: `embody runners jobs logs 9004` prints the whole log, which is kept a few minutes after the end)\n";
+  "(the job is over, and its last lines may be missing here: `embody runners jobs logs 9004` prints the whole log, which Embody keeps; if it is not there, read it on GitHub)\n";
 
 test("jobs list shows the jobs the caller may see, newest first, by filter and page", async (t) => {
   const session = await start(undefined, t);
@@ -380,8 +380,7 @@ test("jobs logs says why a job has no output here", async (t) => {
     { who: session, args: ["9002"],
       want: "error: GONE: read job output: the job is over\nnext: read the job's log on GitHub: https://github.com/example-org/example-app/actions/runs/7001/job/9002\n" },
     { who: recent, args: ["9002", "--follow"],
-      want: "error: GONE: read job output: the job is over\nnext: a finished job's log is kept here a few minutes after its end: retry then, or " +
-        "read the job's log on GitHub: https://github.com/example-org/example-app/actions/runs/7001/job/9002\n" },
+      want: "error: GONE: read job output: the job is over\nnext: read the job's log on GitHub: https://github.com/example-org/example-app/actions/runs/7001/job/9002\n" },
     { who: down, args: ["9004"], want: "error: UNAVAILABLE: read job output: the job's machine did not answer\nnext: retry in a few seconds\n" },
     { who: session, args: ["4242", "--follow"], want: `error: NOT_FOUND: read job output: unknown GitHub job\n${jobNext}` },
   ];

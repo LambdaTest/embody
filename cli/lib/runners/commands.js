@@ -6,8 +6,6 @@ import { NO_VALUE, byteCount, cell, credits, elapsed, json, seconds, stamp, tabl
 
 const PAGE_SIZE = 50;
 const MAX_KEY_BYTES = 4096;
-// The API keeps a finished job's log for 10 minutes after its runner ends: later, a log that is not there will not come.
-const LOGS_KEPT_WITHIN_MS = 15 * 60_000;
 const JOB_STATUSES = ["queued", "in_progress", "completed"];
 const JOB_CONCLUSIONS = ["success", "failure", "neutral", "cancelled", "skipped", "timed_out", "action_required"];
 // A runner session's state in the words --state takes, and the API's list statuses for each. A session whose job
@@ -25,7 +23,7 @@ const RUNNER_FIELDS = ["id", "name", "state", "result", "template", "os_version"
 const ALWAYS = new Set(["id", "state", "template", "created_at", "credits_used", "credits_per_min"]);
 
 const logsCutShort = (id) =>
-  `(the job is over, and its last lines may be missing here: \`${NAME} jobs logs ${id}\` prints the whole log, which is kept a few minutes after the end)\n`;
+  `(the job is over, and its last lines may be missing here: \`${NAME} jobs logs ${id}\` prints the whole log, which Embody keeps; if it is not there, read it on GitHub)\n`;
 // The API gets a job's steps when it starts and when it ends.
 const stepsNote = (id) => `These are the steps as the job started: \`${NAME} jobs logs ${id} --follow\` shows the step it is on.\n`;
 // For an API without GET /v1/github/usage, which shows only the leases.
@@ -529,7 +527,7 @@ function watchQueued(inv, client, id) {
 
 // A job without output here gets the CLI's own next step: how to wait for it, or where else to read it. A finished job
 // whose log is not kept answers 410, or 404 from a newer API.
-async function logsHint(inv, client, id, failure) {
+async function logsHint(client, id, failure) {
   if (!(failure instanceof RunnerError)) return failure;
   if (failure.status === 409) {
     failure.nextStep = `\`${NAME} jobs logs ${id} --follow\` waits for the job to start`;
@@ -550,9 +548,6 @@ async function logsHint(inv, client, id, failure) {
   }
   if (!job.url || (failure.status === 404 && job.status !== "completed")) return failure;
   failure.nextStep = `read the job's log on GitHub: ${job.url}`;
-  if (!job.completed_at || inv.io.now() - Date.parse(job.completed_at) < LOGS_KEPT_WITHIN_MS) {
-    failure.nextStep = `a finished job's log is kept here a few minutes after its end: retry then, or ${failure.nextStep}`;
-  }
   return failure;
 }
 
@@ -604,7 +599,7 @@ const jobsLogs = {
       // The reader is gone, as with `| head`: nothing is left to print to.
       if (error?.code === "EPIPE") return;
       if (deadline.signal.aborted) throw timedOut(id, flags.timeout, read ? null : watch.seen);
-      throw await logsHint(inv, client, id, explain(error, { missing: hints.noJobs, found: hints.job, fallback: hints.job }));
+      throw await logsHint(client, id, explain(error, { missing: hints.noJobs, found: hints.job, fallback: hints.job }));
     } finally {
       clearTimeout(timer);
       watch?.stop();
