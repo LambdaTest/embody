@@ -10,7 +10,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "0.2.0"
+  version: "0.3.0"
   updated: "2026-12-29"
 ---
 
@@ -26,10 +26,14 @@ npx @testmuai/embody runners setup
 
 With the TestMu Embody MCP connected, `runner_jobs` and `runner_job_logs` read the same jobs, and `guide {topic: "runners"}` has these steps.
 
+## Who can use it
+
+Every TestMu Embody plan includes Runners, Free too: Free runs 1 job at a time from its one-time credits. The no-account free trial does not include Runners, so never start a trial for a GitHub Actions job; the person signs up for the Free plan instead. Jobs spend the plan's credits by the minute (each machine's `credits_per_min` below); at 0 credits running jobs stop and new ones wait. Plans, jobs at once and rates: https://www.testmuai.com/embody/github-actions-runners/#pricing.
+
 ## First run
 
 1. **Signed in?** Use `LT_USERNAME` and `LT_ACCESS_KEY` from the environment if they are set (or `EMBODY_TOKEN`). Otherwise ask the person to run `embody runners auth login --username NAME --access-key-stdin < FILE` themselves. Never ask for the key in the chat and never put it on a command line.
-2. **Set up?** Run `embody runners setup`. It checks the sign-in, the credits, and whether the organization has run a job on TestMu Embody yet. When it says TestMu Embody Runners is not set up, tell the person to install the TestMu AI Cloud GitHub App on their GitHub organization, and show them the `runs-on:` line it prints.
+2. **Set up?** Run `embody runners setup`. It checks the sign-in, the credits, and whether the organization has run a job on TestMu Embody yet. When it says TestMu Embody Runners is not set up, send the person to https://www.testmuai.com/embody/github-actions-runners/#setup: they open Runners in the TestMu Embody dashboard, install the TestMu AI Cloud GitHub App on their GitHub organization (an organization owner approves it; a member can only request it), pick the repository, and TestMu Embody opens a pull request that changes `runs-on` for the job they choose. Get their yes before any of it.
 3. **Show it works:** once a workflow has run, `embody runners jobs list` lists the job; `jobs view JOB_ID` shows its steps.
 
 ## Labels
@@ -50,19 +54,25 @@ Each answer in `moves` has `to` (the job moves; show its `note`, and with `cauti
 | `macos-latest` | `embody-macos-latest` | GitHub's `macos-latest` (macOS 26 Tahoe). No Homebrew or sudo yet |
 | `macos-26` | `embody-macos-tahoe` | No Homebrew or sudo yet |
 | `macos-15` | `embody-macos-sequoia` | Xcode 16.3 only. No Homebrew or sudo yet |
-| `blacksmith-<N>vcpu-ubuntu-<2404\|2604>` | `embody-<N>vcpu-ubuntu-<2404\|2604>` | Same Ubuntu version and vCPUs |
-| `ubuntu-*-arm` | stays | Arm machines are coming soon |
+| `ubuntu-24.04-arm`, `ubuntu-26.04-arm` | `embody-2vcpu-ubuntu-2404-arm`, `embody-2vcpu-ubuntu-2604-arm` | Same Ubuntu version, arm64 |
+| `blacksmith-<N>vcpu-ubuntu-<2404\|2604>[-arm]` | `embody-<N>vcpu-ubuntu-<2404\|2604>[-arm]` | Same Ubuntu version, vCPUs and architecture |
 | `windows-*`, `self-hosted`, other Ubuntu or macOS versions | stays | No TestMu Embody machine |
 | `${{ … }}` (an expression) | stays | Change the values it is chosen from by hand |
 
 | Machine | vCPUs | Memory |
 |---|---|---|
-| `embody-<N>vcpu-ubuntu-2404`, `-2604` (x64) | 2, 4, 8, 16, 32 | 4 GB a vCPU: 8 to 128 GB |
-| `embody-macos-latest`, `-tahoe`, `-sequoia`, `-goldengate`; `embody-<6\|10>vcpu-macos-<26\|27\|latest>` | 6 or 10 when the label says | 8 GB |
+| `embody-<N>vcpu-ubuntu-2404`, `-2604` (Linux x64) | 2, 4, 8, 16, 32 | 4 GB a vCPU: 8 to 128 GB |
+| `embody-<N>vcpu-ubuntu-2404-arm`, `-2604-arm` (Linux arm64) | 2, 4, 8, 16, 32 | 3 GB a vCPU: 6 to 96 GB |
+| `embody-6vcpu-macos-<26\|27\|latest>`, and `embody-macos-latest`, `-tahoe`, `-sequoia`, `-goldengate` (Apple M4) | 6 | 8 GB |
+| `embody-10vcpu-macos-<26\|27\|latest>` (Apple M6) | 10 | 8 GB |
+
+Each machine in the API also has `credits_per_min`, what a minute of a job on it costs as it is billed: quote that, not a remembered rate. A larger Linux size costs more in proportion; arm64 costs less than x64; an M6 Mac costs more than an M4.
 
 A `-latest` macOS label is always GitHub's `macos-latest`, so a moved job keeps its macOS; for macOS 27 name it (`embody-6vcpu-macos-27`, `embody-macos-goldengate`). Pick a larger size only for a job that used one of GitHub's larger runners, or when the person asks.
 
 ## Moving a workflow: a change the person reviews
+
+The dashboard's pull request (above) is the usual way. When the person asks you to edit the workflow yourself instead:
 
 1. Read `.github/workflows` in the person's own checkout. Without one, show the change as text and stop there.
 2. Start with one job, not all. Ask the API what its `runs-on` moves to, then propose a diff of that `runs-on` line only (for `runs-on: ${{ matrix.os }}`, the matrix values).
