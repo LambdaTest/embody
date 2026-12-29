@@ -45,9 +45,11 @@ async function runnerLabels(client) {
     const runsOn = moves?.find((move) => move.from === "ubuntu-latest")?.to;
     const running = (machines ?? []).filter((machine) => machine.available);
     if (!runsOn || running.length === 0) return { runsOn: RUNS_ON, labels: LABELS };
-    const linux = running.filter((machine) => machine.os === "ubuntu" && machine.vcpus === 2).map((machine) => machine.label);
-    const mac = running.filter((machine) => machine.os === "macos" && !machine.vcpus).map((machine) => machine.label);
-    const sizes = [...new Set(running.filter((machine) => machine.os === "ubuntu" && machine.vcpus !== 2).map((machine) => machine.vcpus))].sort((a, b) => a - b);
+    // By the label, not vcpus: the API gives the unsized Mac labels (embody-macos-latest…) their machine's vcpus too.
+    const size = (machine) => Number(/-(\d+)vcpu-/.exec(machine.label ?? "")?.[1] ?? 0);
+    const linux = running.filter((machine) => machine.os === "ubuntu" && size(machine) === 2).map((machine) => machine.label);
+    const mac = running.filter((machine) => machine.os === "macos" && !size(machine)).map((machine) => machine.label);
+    const sizes = [...new Set(running.filter((machine) => machine.os === "ubuntu" && size(machine) > 2).map(size))].sort((a, b) => a - b);
     const parts = [`Linux: ${linux.join(", ")}${sizes.length ? ` (also ${sizes.join(", ")} vcpu)` : ""}`];
     if (mac.length) parts.push(`macOS: ${mac.join(", ")}`);
     return { runsOn, labels: parts.join(", ") };

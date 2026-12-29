@@ -10,6 +10,7 @@ Commands:
   uninstall   remove what setup added
   mcp         run a local stdio MCP server that forwards to TestMu Embody (free trial, or LT_USERNAME / LT_ACCESS_KEY)
   runners     GitHub Actions runners (TestMu Embody Runners): jobs, logs, metrics, usage; "runners --help" lists its commands
+  version     print the version (also --version, -v)
 
 Options:
   --client=claude,cursor,vscode,codex,gemini   only these clients (default: every one found)
@@ -39,7 +40,10 @@ if (args[0] === "runners") {
 }
 const flag = (name) => args.includes(`--${name}`);
 const option = (name) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
-const command = args.find((a) => !a.startsWith("-")) ?? (flag("help") || args.includes("-h") ? "help" : "setup");
+const OPTIONS = ["--no-skills", "--no-mcp", "--dry-run", "--force", "--help", "-h", "--version", "-v"];
+// An option setup does not know must not fall through to setup, which changes the clients' configs.
+const unknownOption = args.find((a) => a.startsWith("-") && !OPTIONS.includes(a) && !a.startsWith("--client="));
+const command = flag("version") || args.includes("-v") ? "version" : (args.find((a) => !a.startsWith("-")) ?? (flag("help") || args.includes("-h") ? "help" : "setup"));
 const opts = { home: home(), force: flag("force"), dryRun: flag("dry-run") };
 const sameUrl = (a, b) => a?.replace(/\/+$/, "") === b?.replace(/\/+$/, "");
 
@@ -115,6 +119,15 @@ function uninstallMcp() {
 }
 
 async function main() {
+  if (unknownOption) {
+    console.error(`error: unknown option ${unknownOption}\n\n${USAGE}`);
+    process.exitCode = 2;
+    return;
+  }
+  if (command === "version") {
+    console.log(VERSION);
+    return;
+  }
   if (command === "help") {
     console.log(USAGE);
     return;

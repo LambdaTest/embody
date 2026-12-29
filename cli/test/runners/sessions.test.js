@@ -296,7 +296,11 @@ test("setup takes the runs-on line and the labels from the API, in its environme
       { label: "stage-embody-8vcpu-ubuntu-2404", os: "ubuntu", version: "24.04", arch: "x64", vcpus: 8, available: true },
       { label: "stage-embody-2vcpu-ubuntu-2604", os: "ubuntu", version: "26.04", arch: "x64", vcpus: 2, available: true },
       { label: "stage-embody-2vcpu-ubuntu-2404-arm", os: "ubuntu", version: "24.04", arch: "arm64", vcpus: 2, available: false },
-      { label: "stage-embody-macos-latest", os: "macos", version: "26", arch: "arm64", available: true },
+      { label: "stage-embody-2vcpu-ubuntu-2604-arm", os: "ubuntu", version: "26.04", arch: "arm64", vcpus: 2, available: true },
+      { label: "stage-embody-macos-latest", os: "macos", version: "26", arch: "arm64", vcpus: 6, available: true },
+      { label: "stage-embody-macos-tahoe", os: "macos", version: "26", arch: "arm64", vcpus: 6, available: true },
+      { label: "stage-embody-6vcpu-macos-26", os: "macos", version: "26", arch: "arm64", vcpus: 6, available: true },
+      { label: "stage-embody-10vcpu-macos-latest", os: "macos", version: "26", arch: "arm64", vcpus: 10, available: true },
     ],
     from_github: [{ from: "ubuntu-latest", to: "stage-embody-2vcpu-ubuntu-2604", note: "Ubuntu 26.04, as GitHub's ubuntu-latest." }],
     not_served: [{ match: "*", reason: "Embody has no machine for this label." }],
@@ -307,8 +311,9 @@ test("setup takes the runs-on line and the labels from the API, in its environme
   has(
     got.stdout,
     "       runs-on: stage-embody-2vcpu-ubuntu-2604\n",
-    "     Labels: Linux: stage-embody-2vcpu-ubuntu-2404, stage-embody-2vcpu-ubuntu-2604 (also 8 vcpu), macOS: stage-embody-macos-latest\n",
+    "     Labels: Linux: stage-embody-2vcpu-ubuntu-2404, stage-embody-2vcpu-ubuntu-2604, stage-embody-2vcpu-ubuntu-2604-arm (also 8 vcpu), " +
+      "macOS: stage-embody-macos-latest, stage-embody-macos-tahoe\n",
   );
-  lacks(got.stdout, "-arm");
+  lacks(got.stdout, "2404-arm", "vcpu-macos");
   assert.equal(JSON.parse((await session.run("setup", "--json")).stdout).runs_on, "stage-embody-2vcpu-ubuntu-2604");
 });
