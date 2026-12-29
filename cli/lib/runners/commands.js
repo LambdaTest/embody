@@ -15,7 +15,7 @@ const JOB_CONCLUSIONS = ["success", "failure", "neutral", "cancelled", "skipped"
 const RUNNER_STATES = { queued: ["queued"], running: ["running"], ended: ["completed", "idle_timeout", "stopped", "error"] };
 // The runs-on line and labels to show when the API does not answer GET /v1/github/labels (an older build).
 export const RUNS_ON = "embody-2vcpu-ubuntu-2604";
-const LABELS = "Linux x64: embody-2vcpu-ubuntu-2604, embody-2vcpu-ubuntu-2404 (also 4, 8, 16 or 32 vcpu), macOS: embody-macos-latest";
+const LABELS = "Linux: embody-2vcpu-ubuntu-2604, embody-2vcpu-ubuntu-2404, and the same with -arm for arm64 (also 4, 8, 16 or 32 vcpu), macOS: embody-macos-latest";
 const LABELS_TIMEOUT_MS = 5000;
 // The lease fields a runner session shows: never its token or its toolbox.
 const RUNNER_FIELDS = ["id", "name", "state", "result", "template", "os_version", "region", "user_id", "created_at", "ready_at", "released_at", "release_reason",
