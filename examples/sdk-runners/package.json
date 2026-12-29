@@ -1,0 +1,20 @@
+{
+  "name": "embody-sdk-runners-example",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node runner-report.ts",
+    "demo": "node runner-report.ts example-org/example-app --demo",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@testmuai/embody-sdk": "^0.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "typescript": "^5.9.3"
+  }
+}
