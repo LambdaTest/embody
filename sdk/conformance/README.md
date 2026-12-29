@@ -8,7 +8,7 @@ and Python (`python/tests/test_conformance.py`, the fake out of process through 
 Start the fake for a scenario with `node fake/bin/serve.ts '<FakeOptions JSON>'`; it prints `{"url", "control"}`
 and serves the control API below (`POST /inject`, `/recovering`, `/expire`, `/exhaust-credits`, `/advance`, `/never-prepare`;
 `GET /calls?id=`, `/lease?id=`, `/leases` (`{count, leases: [{id, state}]}`, oldest first), `/requests`,
-`/credentials?user=`, `/agent-key?user=`). It stops when its stdin closes. `defaults.fake` merged with `scenario.fake` gives the options. A scenario
+`/credentials?user=`, `/agent-key?user=`; with `github`: `POST /github/append {id, texts, end, log}`, `/github/log {id, log}` (`kept`, `pending` or `lost`), `/github/cut {id}`). It stops when its stdin closes. `defaults.fake` merged with `scenario.fake` gives the options. A scenario
 without `fake` may share one fake with the other such scenarios; one with `fake` (even `{}`) gets its own.
 
 ## Scenario
@@ -37,6 +37,11 @@ base URL only through the environment variables), `not_ready_timeout_ms`, `timeo
 |---|---|---|
 | `client.new` | see above | none |
 | `templates` | | template catalog JSON |
+| `usage` | | usage JSON (`GET /v1/usage`) |
+| `github.jobs.list` | `limit, before, status, machine` | `{jobs, next_before?}` |
+| `github.jobs.get` | `id` | job JSON |
+| `github.jobs.logs` | `id, after, follow, quiet_ms, retry_wait_ms` | `{lines, stop, next_step?}`: every line read, why the read stopped (`ended`, `kept`, `quiet`, `closed`, `cut_short`, `not_kept`), and after `cut_short` or `not_kept` where the rest is |
+| `github.runners.list` | `limit, before` | `{lease_ids, next_before?}`: runner sessions only |
 | `leases.create` | `template, os_version, device, ttl_seconds, idle_timeout_seconds, app, idempotency_key, wait` (default true), `wait_timeout_ms`, `track_progress`, `abort_after_ms` (the caller cancels the call) | lease |
 | `leases.get` | (lease) | lease |
 | `leases.list` | `id` (with `as`: names that listed lease, which carries no token) | `{lease_ids}` |

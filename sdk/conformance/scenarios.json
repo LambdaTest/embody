@@ -1080,6 +1080,96 @@
         { "do": "input.key", "lease": "i", "args": { "key": "home" } },
         { "do": "lease.look", "lease": "i", "expect": { "result": { "tree": { "$absent": true }, "width": 390, "height": 844 } } }
       ]
+    },
+    {
+      "name": "github/usage-jobs-pages-and-logs",
+      "fake": { "github": true },
+      "steps": [
+        { "do": "usage", "expect": { "result": { "credits": { "available": 250.5, "used_today": 12.25 }, "concurrency": { "running": 0, "queued": 0, "limit": 5 } } } },
+        { "do": "github.jobs.list", "args": { "limit": 2 }, "expect": { "result": { "jobs": [{ "id": 9005, "steps": { "$absent": true } }, { "id": 9004 }], "next_before": 9004 } } },
+        { "do": "github.jobs.list", "args": { "before": 9004 }, "expect": { "result": { "jobs": [{ "id": 9003 }, { "id": 9002 }, { "id": 9001 }], "next_before": { "$absent": true } } } },
+        { "do": "github.jobs.list", "args": { "status": ["in_progress", "failure"] }, "expect": { "result": { "jobs": [{ "id": 9004 }, { "id": 9002 }] } } },
+        { "do": "github.jobs.list", "args": { "before": 1 }, "expect": { "error": { "code": "INVALID_ARGUMENT", "status": 400 } } },
+        { "do": "github.jobs.get", "args": { "id": 9002 }, "expect": { "result": { "conclusion": "failure", "failed_step": { "number": 2, "name": "Lint" }, "steps": { "$len": 2 } } } },
+        { "do": "github.jobs.get", "args": { "id": 1 }, "expect": { "error": { "code": "NOT_FOUND", "status": 404 } } },
+        {
+          "do": "github.jobs.logs",
+          "args": { "id": 9003 },
+          "expect": {
+            "result": {
+              "stop": "kept",
+              "lines": [
+                { "seq": 1, "text": "Current runner version: 2.300.0", "time": { "$match": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{7}Z$" } },
+                { "seq": 2, "text": "Building example-app" },
+                { "seq": 3, "text": "" },
+                { "seq": 4, "text": "Build succeeded" }
+              ]
+            }
+          }
+        },
+        {
+          "do": "github.jobs.logs",
+          "args": { "id": 9004, "quiet_ms": 300 },
+          "expect": {
+            "result": {
+              "stop": "quiet",
+              "lines": [{ "seq": 1, "step": 1, "step_name": "Set up job" }, { "seq": 2, "step": 1 }, { "seq": 3, "step": 2, "step_name": "Run tests", "text": "> example-app@1.0.0 test" }]
+            }
+          }
+        },
+        { "do": "github.jobs.logs", "args": { "id": 9004, "quiet_ms": 300, "after": 2 }, "expect": { "result": { "stop": "quiet", "lines": [{ "seq": 3 }] } } },
+        { "do": "github.jobs.logs", "args": { "id": 9003, "after": 10 }, "expect": { "result": { "stop": "cut_short", "lines": [], "next_step": { "$match": "without after" } } } },
+        { "do": "github.jobs.logs", "args": { "id": 9002 }, "expect": { "error": { "code": "NOT_FOUND", "status": 404 } } },
+        {
+          "do": "github.jobs.logs",
+          "args": { "id": 9002, "after": 5 },
+          "expect": { "result": { "stop": "not_kept", "lines": [], "next_step": { "$match": "on GitHub: https://github\\.com/example-org/example-app/actions/runs/7001/job/9002$" } } }
+        },
+        { "do": "github.jobs.logs", "args": { "id": 1, "after": 5 }, "expect": { "error": { "code": "NOT_FOUND", "status": 404 } } },
+        { "do": "fake.inject", "args": { "method": "GET", "path": "/v1/github/jobs/9003/logs", "status": 409, "body": { "error": "the GitHub job has no output yet", "next_step": "retry in a few seconds" } } },
+        { "do": "github.jobs.logs", "args": { "id": 9003, "after": 10 }, "expect": { "result": { "stop": "cut_short", "lines": [] } } },
+        { "do": "fake.inject", "args": { "method": "GET", "path": "/v1/github/jobs/9002/logs", "status": 410, "body": { "error": "the job is over", "next_step": "read the job's log on GitHub" } } },
+        { "do": "github.jobs.logs", "args": { "id": 9002 }, "expect": { "error": { "code": "GONE", "status": 410 } } },
+        { "do": "fake.inject", "args": { "method": "GET", "path": "/v1/github/jobs/9002/logs", "status": 410, "body": { "error": "the job is over" } } },
+        { "do": "github.jobs.logs", "args": { "id": 9002, "after": 5 }, "expect": { "result": { "stop": "cut_short", "lines": [] } } },
+        { "do": "github.jobs.logs", "args": { "id": 9005 }, "expect": { "error": { "code": "CONFLICT", "status": 409 } } },
+        { "do": "github.runners.list", "args": { "limit": 3 }, "expect": { "result": { "lease_ids": { "$len": 3 }, "next_before": { "$present": true } } } },
+        { "do": "leases.list", "expect": { "result": { "lease_ids": [] } } }
+      ]
+    },
+    {
+      "name": "github/finished-log-from-the-signed-link-without-credentials",
+      "fake": { "github": { "logLinks": true } },
+      "steps": [
+        { "do": "fake.mark" },
+        { "do": "github.jobs.logs", "args": { "id": 9003 }, "expect": { "result": { "stop": "kept", "lines": [{ "seq": 1 }, { "seq": 2 }, { "seq": 3 }, { "seq": 4, "text": "Build succeeded" }] } } },
+        { "do": "check.requests", "args": { "method": "GET", "path": "/v1/github/jobs/9003/logs" }, "expect": { "result": { "count": 1, "credentials": ["account"] } } },
+        { "do": "check.requests", "args": { "method": "GET", "path": "/cdn/github-jobs/9003/job.log" }, "expect": { "result": { "count": 1, "credentials": ["none"] } } },
+        { "do": "github.jobs.logs", "args": { "id": 9002 }, "expect": { "error": { "code": "NOT_FOUND", "status": 404 } } }
+      ]
+    },
+    {
+      "name": "github/follow-retries-refusals-and-timeouts",
+      "fake": { "github": true },
+      "steps": [
+        { "do": "client.new", "args": { "user": "alice", "timeout_ms": 300, "retry": { "base_delay_ms": 5, "max_delay_ms": 50 } } },
+        { "do": "fake.mark" },
+        { "do": "fake.inject", "args": { "method": "GET", "path": "/v1/github/jobs/9001/logs", "status": 429, "body": { "error": "too many requests" }, "headers": { "retry-after": "0" } } },
+        { "do": "fake.inject", "args": { "method": "GET", "path": "/v1/github/jobs/9001/logs", "status": 502, "body": { "error": "bad gateway" } } },
+        { "do": "fake.inject", "args": { "method": "GET", "path": "/v1/github/jobs/9001/logs", "status": 504, "body": { "error": "gateway timeout" } } },
+        { "do": "fake.inject", "args": { "method": "GET", "path": "/v1/github/jobs/9001/logs", "delayMs": 1500 } },
+        { "do": "github.jobs.logs", "args": { "id": 9001, "follow": true, "retry_wait_ms": 10 }, "expect": { "result": { "stop": "kept", "lines": { "$len": 2 } } } },
+        { "do": "check.requests", "args": { "method": "GET", "path": "/v1/github/jobs/9001/logs" }, "expect": { "result": { "count": 5 } } },
+        { "do": "github.jobs.list", "expect": { "result": { "jobs": { "$len": 5 } } } }
+      ]
+    },
+    {
+      "name": "github/a-service-without-its-github-app",
+      "fake": {},
+      "steps": [
+        { "do": "github.jobs.list", "expect": { "error": { "code": "RUNNERS_NOT_AVAILABLE", "status": 404, "next_step": { "$match": "default TestMu Embody API URL" } } } },
+        { "do": "github.jobs.logs", "args": { "id": 9004 }, "expect": { "error": { "code": "RUNNERS_NOT_AVAILABLE", "status": 404 } } }
+      ]
     }
   ]
 }

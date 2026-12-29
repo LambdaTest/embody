@@ -99,6 +99,8 @@ const settingUp: LeaseState[] = ['queued', 'provisioning'];
 const folds: Fold[] = ['folded', 'book', 'unfolded'];
 const orientations: Orientation[] = ['portrait', 'landscape'];
 const finished: LeaseState[] = ['releasing', 'ended', 'failed'];
+// How long a Simulator call may take: a boot, and the calls made while one runs, which wait for it to finish.
+const simulatorBootWaitMs = 6 * 60_000;
 
 export class Lease {
   view: LeaseView;
@@ -466,7 +468,7 @@ export class ScreenAPI {
     const region = options.region;
     if (region && (simulator || this.lease.kind !== 'macos')) throw unsupported(this.lease.kind, 'a screenshot region', 'regions are for macOS desktops');
     const query = { max_width: options.maxWidth, x: region?.x, y: region?.y, width: region?.width, height: region?.height };
-    const response = await this.lease.call('GET', simulator ? '/sim/screenshot' : '/screenshot', { query });
+    const response = await this.lease.call('GET', simulator ? '/sim/screenshot' : '/screenshot', { query, timeoutMs: simulator ? simulatorBootWaitMs : undefined });
     const info = imageInfo(response.body);
     const shot: Screenshot = { data: response.body, mimeType: info.mimeType, width: info.width, height: info.height };
     const width = Number(response.headers.get('x-device-width'));
@@ -740,7 +742,7 @@ export class SimulatorAPI {
   async boot(request: { device?: string; osVersion?: string; udid?: string } = {}): Promise<SimBooted> {
     this.require();
     const body: SimBootRequest = { device: request.device, os_version: request.osVersion, udid: request.udid };
-    const booted = (await this.lease.call('POST', '/sim/boot', { json: body, timeoutMs: 6 * 60_000 })).json<SimBooted>();
+    const booted = (await this.lease.call('POST', '/sim/boot', { json: body, timeoutMs: simulatorBootWaitMs })).json<SimBooted>();
     this.size = { width: booted.width, height: booted.height };
     return booted;
   }
@@ -752,7 +754,7 @@ export class SimulatorAPI {
 
   async openUrl(url: string): Promise<void> {
     this.require();
-    await this.lease.call('POST', '/sim/openurl', { json: { url } });
+    await this.lease.call('POST', '/sim/openurl', { json: { url }, timeoutMs: simulatorBootWaitMs });
   }
 
   async install(remotePath: string): Promise<InstalledApp> {
@@ -762,7 +764,7 @@ export class SimulatorAPI {
 
   async launch(bundleId: string): Promise<void> {
     this.require();
-    await this.lease.call('POST', '/sim/launch', { json: { bundle_id: bundleId } });
+    await this.lease.call('POST', '/sim/launch', { json: { bundle_id: bundleId }, timeoutMs: simulatorBootWaitMs });
   }
 
   private require(): void {

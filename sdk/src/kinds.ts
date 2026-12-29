@@ -14,7 +14,10 @@ export function machineKind(id: string, template: string): MachineKind {
   if (match) return kindsById[match[1]!]!;
   switch (template) {
     case 'ubuntu':
+    case 'github-runner':
       return 'linux';
+    case 'github-runner-mac':
+      return 'macos';
     case 'android-emulator':
       return 'android-emulator';
     case 'real-android':

@@ -16,7 +16,26 @@ security:
 tags:
   - name: templates
   - name: leases
+  - name: usage
+  - name: github
 paths:
+  /v1/usage:
+    get:
+      tags: [usage]
+      operationId: getUsage
+      summary: The org's credits, left and used today (UTC), and its leases running and queued against its plan's limit
+      description: GitHub runner sessions have a limit of their own and are not counted in `concurrency`.
+      responses:
+        "200":
+          description: The org's usage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Usage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/AuthUnavailable"
   /v1/templates:
     get:
       tags: [templates]
@@ -90,12 +109,57 @@ paths:
       tags: [leases]
       operationId: listLeases
       summary: The caller's leases, newest first, 50 per page
+      description: |
+        Any other query parameter is refused with 400. Browser sessions and GitHub runner sessions (templates
+        `github-runner`, `github-runner-mac`) are listed only with `browser=true`; there is no template filter, so a
+        runner session list asks `q=lse-github-runner&browser=true` and keeps those two templates.
       parameters:
         - name: before
           in: query
           description: The `next_before` of the previous page
           schema:
             type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+        - name: scope
+          in: query
+          description: "`org` lists every lease of the caller's org; 403 `ORG_SCOPE_DISABLED` while the service has it off"
+          schema:
+            type: string
+            enum: [mine, org]
+        - name: status
+          in: query
+          description: Comma-separated or repeated
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/LeaseListStatus"
+        - name: agent
+          in: query
+          description: The agent client that made the lease; comma-separated or repeated, at most 20
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+        - name: q
+          in: query
+          description: A part of the lease's name or ID, in any case
+          schema:
+            type: string
+            maxLength: 128
+        - name: browser
+          in: query
+          description: Include browser and GitHub runner sessions
+          schema:
+            type: boolean
       responses:
         "200":
           description: One page of leases (without tokens)
@@ -103,8 +167,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LeaseList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`ORG_SCOPE_DISABLED`: `scope=org` while the service lists only the caller's own leases"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/leases/{id}:
     parameters:
       - $ref: "#/components/parameters/LeaseId"
@@ -483,6 +555,183 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/github/jobs:
+    get:
+      tags: [github]
+      operationId: listGitHubJobs
+      summary: The GitHub Actions jobs of the caller's org that ran on TestMu Embody runners, newest first, without their steps
+      description: |
+        Served only where the service runs its GitHub App; elsewhere every `/v1/github/` path answers 404 with `code`
+        `RUNNERS_NOT_AVAILABLE` and a `next_step` (an older service: a plain-text 404). With org jobs
+        off, the jobs of the GitHub App installation connected to the caller. Any other query parameter is refused
+        with 400. `next_before` is set when the page is full.
+      parameters:
+        - name: status
+          in: query
+          description: A job's status or, as GitHub's runs API does, its conclusion; comma-separated or repeated
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [queued, in_progress, completed, success, failure, neutral, cancelled, skipped, timed_out, action_required]
+        - name: conclusion
+          in: query
+          schema:
+            $ref: "#/components/schemas/GitHubJobConclusion"
+        - name: repository
+          in: query
+          description: owner/name; comma-separated or repeated
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+        - name: machine
+          in: query
+          description: The jobs on that machine's labels; comma-separated or repeated
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [linux, mac]
+        - name: q
+          in: query
+          description: A part of the job's name, workflow, repository or branch, in any case
+          schema:
+            type: string
+        - name: run_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: lease_id
+          in: query
+          description: The job that ran in this runner session
+          schema:
+            type: string
+        - name: before
+          in: query
+          description: The `next_before` of the previous page; 400 when it is not a job of this list
+          schema:
+            type: integer
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: One page of jobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitHubJobList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: The service runs no GitHub App, `code` `RUNNERS_NOT_AVAILABLE` (an older service answers plain text, no JSON body)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/github/jobs/{id}:
+    parameters:
+      - $ref: "#/components/parameters/GitHubJobId"
+    get:
+      tags: [github]
+      operationId: getGitHubJob
+      summary: One job of the caller's org, with its steps as its last webhook told them
+      responses:
+        "200":
+          description: The job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitHubJob"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No such job for this caller, or `RUNNERS_NOT_AVAILABLE` where the service runs no GitHub App
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/github/jobs/{id}/logs:
+    parameters:
+      - $ref: "#/components/parameters/GitHubJobId"
+    get:
+      tags: [github]
+      operationId: getGitHubJobLogs
+      summary: A running job's live output as server-sent events, or a finished job's kept log as plain text
+      description: |
+        Live: `event: line` with `id: <seq>` and a `GitHubJobLogLine` as data, a `: keep-alive` comment every 15 s,
+        and `event: end` once the job is over. The stream ends after 30 minutes; reconnect with `Last-Event-ID` (or
+        `after`) set to the last `seq` read. Finished: the whole log GitHub had, `text/plain`, a timestamp and a space
+        before each line's text, numbered apart from the live output. While the log may still be kept, 409 (a Linux
+        job's output still streams for a while); a log that was not kept is 404, and only the job's GitHub `url` has
+        it. Where the service signs CDN links, 410 once the log is kept and `GET /v1/github/jobs/{id}` has `log_url`.
+        An older service answers 410 for a finished job until its log is kept, and when it was not.
+      parameters:
+        - name: after
+          in: query
+          description: The `seq` of the last line read; `Last-Event-ID` wins when both are sent
+          schema:
+            type: integer
+            minimum: 0
+        - name: Last-Event-ID
+          in: header
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "200":
+          description: The live output, or the kept log
+          content:
+            text/event-stream:
+              schema:
+                type: string
+            text/plain:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No such job for this caller, or `RUNNERS_NOT_AVAILABLE` where the service runs no GitHub App
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Nothing to read yet (no runner has the job, its machine is still starting, or the finished job's log may still be kept)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: The job's log is kept and read from `log_url`; on an older service, the job is over and no log is kept here (yet)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The job's machine did not answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     basicAuth:
@@ -505,6 +754,14 @@ components:
       required: true
       schema:
         $ref: "#/components/schemas/LeaseId"
+    GitHubJobId:
+      name: id
+      in: path
+      required: true
+      description: GitHub's ID of the job; every attempt of a job has its own
+      schema:
+        type: integer
+        format: int64
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -550,8 +807,8 @@ components:
   schemas:
     LeaseId:
       type: string
-      description: "`lse-<kind>-<ULID>`; kind is real-android, real-ios, virt-android, desktop-macos or desktop-linux"
-      pattern: "^lse-(real-android|real-ios|virt-android|desktop-macos|desktop-linux)-[0-9A-HJKMNP-TV-Z]{26}$"
+      description: "`lse-<kind>-<ULID>`; kind is real-android, real-ios, virt-android, desktop-macos or desktop-linux, or for a GitHub runner session github-runner"
+      pattern: "^lse-(real-android|real-ios|virt-android|desktop-macos|desktop-linux|github-runner(-mac)?)-[0-9A-HJKMNP-TV-Z]{26}$"
       examples: [lse-real-android-01JDQ8Z3K4M9X2R7T5VBN6PQ8W]
     LeaseState:
       type: string
@@ -828,6 +1085,25 @@ components:
           format: uri
           description: View-only live view, 1 h TTL
           x-status: proposed
+        result:
+          type: [string, "null"]
+          description: How an ended lease went, as the dashboard shows it; null until the lease ends
+        end_remark:
+          type: string
+          description: A note on how the lease ended, when the service has one
+        user_id:
+          type: integer
+          description: The LambdaTest user who owns the lease
+        credits_used:
+          type:
+            - number
+            - "null"
+          description: What the lease has cost so far; null while billing cannot say
+        credits_per_min:
+          type:
+            - number
+            - "null"
+          description: What a minute of the lease's machine costs; null while billing cannot say
     StartRecordingRequest:
       type: object
       properties:
@@ -1015,6 +1291,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MetricMinute"
+        samples:
+          type: array
+          description: A GitHub runner session's own 5-second samples over the page's minutes, oldest first; absent for any other lease
+          items:
+            $ref: "#/components/schemas/MetricSample"
         next:
           type:
             - string
@@ -1030,4 +1311,252 @@ components:
           items:
             $ref: "#/components/schemas/Lease"
         next_before:
+          type: string
+        total:
+          type: integer
+          description: Every lease the scope holds, whatever the page
+    LeaseListStatus:
+      type: string
+      enum: [queued, running, completed, idle_timeout, stopped, error]
+      description: |
+        A list filter over state and release reason: queued (queued, provisioning), running (ready, recovering,
+        releasing), and of ended leases stopped (user, credits), idle_timeout, error (setup, capacity, device lost,
+        billing) and completed (any other end).
+    MetricSample:
+      type: object
+      required: [time, cpu_pct, mem_used_bytes, mem_total_bytes, net_rx_bps, net_tx_bps]
+      description: One 5-second sample of a GitHub job's machine. A machine that reports no disk leaves the disk fields out.
+      properties:
+        time:
+          type: string
+          format: date-time
+        cpu_pct:
+          type: number
+        mem_used_bytes:
+          type: integer
+        mem_total_bytes:
+          type: integer
+        net_rx_bps:
+          type: integer
+          description: Bits per second since the sample before
+        net_tx_bps:
+          type: integer
+          description: Bits per second since the sample before
+        disk_used_bytes:
+          type: integer
+        disk_total_bytes:
+          type: integer
+        disk_read_bytes_per_second:
+          type: integer
+        disk_write_bytes_per_second:
+          type: integer
+    Usage:
+      type: object
+      required: [credits, concurrency]
+      properties:
+        credits:
+          $ref: "#/components/schemas/UsageCredits"
+        concurrency:
+          $ref: "#/components/schemas/UsageConcurrency"
+    UsageCredits:
+      type: object
+      required: [available, used_today]
+      properties:
+        available:
+          type: number
+          description: What the org has left to spend
+        used_today:
+          type:
+            - number
+            - "null"
+          description: What its leases created today (UTC), runner sessions too, have been charged so far (a running lease every 5 minutes); null when it cannot be read
+    UsageConcurrency:
+      type: object
+      required: [running, queued, limit]
+      description: The org's leases against its plan's limit; GitHub runner sessions are left out
+      properties:
+        running:
+          type: integer
+        queued:
+          type: integer
+        limit:
+          type: integer
+          description: How many leases its plan runs at once
+    GitHubJobStatus:
+      type: string
+      enum: [queued, in_progress, completed]
+    GitHubJobConclusion:
+      type: string
+      enum: [success, failure, neutral, cancelled, skipped, timed_out, action_required]
+    GitHubJob:
+      type: object
+      required: [id, name, workflow, repository, url, label, status, conclusion, branch, commit, run, runner, created_at, started_at, completed_at, queued_seconds, duration_seconds, credits_used, credits_per_min, failed_step]
+      description: A GitHub Actions job as its webhooks told it. Its ID is GitHub's; every attempt of a job has its own.
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        workflow:
+          type: string
+        repository:
+          type: string
+          description: owner/name
+        url:
+          type: string
+          description: The job on GitHub
+        label:
+          type: string
+          description: The TestMu Embody runner label the job asked for
+        status:
+          $ref: "#/components/schemas/GitHubJobStatus"
+        conclusion:
+          type: string
+          description: GitHub's (a GitHubJobConclusion), "" until the job is completed
+        branch:
+          type: string
+        commit:
+          type: string
+        run:
+          $ref: "#/components/schemas/GitHubJobRun"
+        runner:
+          $ref: "#/components/schemas/GitHubJobRunner"
+        created_at:
+          type: string
+          format: date-time
+        started_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        completed_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Null until the job ends
+        queued_seconds:
+          type:
+            - integer
+            - "null"
+          description: Null until a runner takes the job
+        duration_seconds:
+          type:
+            - integer
+            - "null"
+          description: Null until the job ends
+        credits_used:
+          type:
+            - number
+            - "null"
+          description: What its runner session has cost so far; null before it has one, and while billing cannot say
+        credits_per_min:
+          type:
+            - number
+            - "null"
+          description: A minute of its machine; null before it has a session, and while billing cannot say
+        failed_step:
+          oneOf:
+            - $ref: "#/components/schemas/GitHubFailedStep"
+            - type: "null"
+          description: The first step that failed, null while none has
+        steps:
+          type: array
+          description: GET of one job only, never in a list
+          items:
+            $ref: "#/components/schemas/GitHubJobStep"
+        log_url:
+          type: string
+          description: GET of one finished job only, once its log is kept, where the service signs CDN links; opens without credentials for 30 minutes. Never send the account's Authorization to it.
+          x-status: proposed
+    GitHubJobRun:
+      type: object
+      required: [id, attempt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        attempt:
+          type: integer
+    GitHubJobRunner:
+      type: object
+      required: [name, lease_id]
+      description: The runner that has the job and its session; both "" before a runner takes it
+      properties:
+        name:
+          type: string
+        lease_id:
+          type: string
+    GitHubFailedStep:
+      type: object
+      required: [number, name]
+      properties:
+        number:
+          type: integer
+        name:
+          type: string
+    GitHubJobStep:
+      type: object
+      required: [number, name, status, conclusion, started_at, completed_at, duration_seconds]
+      properties:
+        number:
+          type: integer
+        name:
+          type: string
+        status:
+          $ref: "#/components/schemas/GitHubJobStatus"
+        conclusion:
+          type: string
+          description: success, failure, cancelled or skipped; "" until the step is completed
+        started_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        completed_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        duration_seconds:
+          type:
+            - integer
+            - "null"
+    GitHubJobList:
+      type: object
+      required: [jobs]
+      properties:
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/GitHubJob"
+        next_before:
+          type: integer
+          format: int64
+          description: The `before` of the next page; set when the page is full
+        code:
+          type: string
+          description: "`RUNNERS_NOT_SET_UP` on an empty list of an org with no GitHub App installation connected and no job seen"
+        next_step:
+          type: string
+          description: With `code`, how to set TestMu Embody Runners up
+    GitHubJobLogLine:
+      type: object
+      required: [seq, text]
+      description: |
+        One line of a job's output. `seq` counts the job's lines from 1. A finished job's kept log has no steps, its
+        `time` comes from GitHub's timestamp on the line (empty when it has none), and its lines are numbered apart
+        from the live output's.
+      properties:
+        seq:
+          type: integer
+          format: int64
+        time:
+          type: string
+        step:
+          type: integer
+        step_name:
+          type: string
+        text:
           type: string

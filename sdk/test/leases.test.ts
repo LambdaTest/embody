@@ -193,6 +193,15 @@ describe('create', () => {
     assert.ok((await client().templates()).templates.includes('ios-simulator'));
   });
 
+  it('waits past the client timeout for Simulator calls, which wait for a boot still running', async () => {
+    const lease = await client({ timeoutMs: 300 }).leases.create({ template: 'ios-simulator', osVersion: '18.4', device: 'iPhone 16' });
+    for (const path of ['/sim/openurl', '/sim/launch', '/sim/screenshot']) fake.inject({ path: `/v1/leases/${lease.id}/toolbox${path}`, delayMs: 600 });
+    await lease.simulator.openUrl('https://example.com');
+    (fake.machine(lease.id) as LnrcMachine).installed.add('com.apple.mobilesafari');
+    await lease.simulator.launch('com.apple.mobilesafari');
+    assert.ok((await lease.look({ target: 'simulator', tree: false })).width > 0);
+  });
+
   it("looks at a leased simulator's landscape screen (an unfolded iPhone Duo) at its own shape", async () => {
     const lease = await client().leases.create({ template: 'ios-simulator', osVersion: '18.4', device: 'iPhone 16' });
     (fake.machine(lease.id) as LnrcMachine).simulatorScreen = { width: 951, height: 669, pixelsPerPoint: 2 };

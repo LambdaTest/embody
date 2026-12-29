@@ -82,6 +82,43 @@ orientation? })` folds a foldable (`'folded' | 'book' | 'unfolded'`) and/or rota
 `{ fold?, orientation?, screen? }`. `lease.capabilities.fold` says whether the phone folds: a fold anywhere else is
 `UNSUPPORTED_ON_MACHINE` before any request, and nothing rotates.
 
+`client.usage()` answers the org's credits (`available`, and `used_today`, UTC, null when unknown) and its leases
+`running` and `queued` against its plan's `limit`; GitHub runner sessions are not counted there.
+
+`client.leases.list({ before, limit, scope, status, agent, q, browser })` takes the service's filters: `status` is
+`queued`, `running`, `completed`, `idle_timeout`, `stopped` or `error` (one or a list), `q` a part of a lease's name or
+ID, `scope: 'org'` the whole org's leases (403 `ORG_SCOPE_DISABLED` where the service has it off), and `browser: true`
+includes browser and GitHub runner sessions. The page has `nextBefore` and `total`. There is no template filter:
+`client.github.runners.list({ before, limit, status, q, scope })` lists GitHub runner sessions (templates
+`github-runner` and `github-runner-mac`) by asking for `q: 'lse-github-runner', browser: true` and dropping the rest, so a
+page may hold fewer than `limit` and still have a `nextBefore`; `client.github.runners.get(id)` is `NOT_FOUND` for
+any other lease.
+
+GitHub Actions jobs that ran on TestMu Embody runners, where the service runs them:
+- `client.github.jobs.list({ status, conclusion, repository, machine, q, runId, leaseId, before, limit })` answers a
+  page newest first, without steps, as `{ jobs, nextBefore }`; pass `nextBefore` as `before`. `status` takes a status
+  (`queued`, `in_progress`, `completed`) or a conclusion, `machine` is `linux` or `mac`, `leaseId` finds a runner
+  session's job. An API whose GitHub App is not configured answers every GitHub call with 404 and code
+  `RUNNERS_NOT_AVAILABLE`, whose `nextStep` names the API URL to use (an older service: `NOT_FOUND` from a plain-text
+  404, with a `nextStep` that says it serves no GitHub jobs). An empty page of an org that has not set TestMu Embody Runners
+  up also has `code: 'RUNNERS_NOT_SET_UP'` and a `nextStep` that says how.
+- `client.github.jobs.get(id)` answers one job (GitHub's job ID) with its `run`, its `runner` (`name`, `lease_id`),
+  its `steps` and `failed_step`. Its runner session's metrics are `client.leases.metrics(job.runner.lease_id)`, whose
+  pages carry the 5-second `samples` too.
+- `client.github.jobs.logs(id, { after, follow, quietMs, signal })` is an async iterable of lines
+  (`{ seq, time, step?, step_name?, text }`). A running job's output streams from line `after`; without `follow` the
+  read stops once nothing came for `quietMs` (2 s): caught up. With `follow` it reads until the job ends, waits for a
+  job that has not started (409), reconnects a stream that closed from the last `seq`, and retries a network error, a
+  timeout, 502, 503, 504 or 429 (after its `Retry-After`) five times in a row (`maxRetries`). A finished job's whole log comes from the service as plain text, or from the job's signed
+  `log_url` (fetched without your credentials), numbered from 1 with GitHub's timestamp in `time`. After the iteration,
+  `logs.stop` says why it ended: `ended`, `kept`, `quiet`, `closed`, `cut_short` (the job ended while reading from
+  `after`, so the last lines may be missing: its log is kept, or without `follow` not kept yet (409); read it again
+  without `after` for the whole log) or `not_kept` (the job ended while reading from `after` and its log was not kept:
+  404). After `cut_short` and `not_kept`, `logs.nextStep` says where the rest is: for `not_kept`, the job's page on
+  GitHub (its `url`). Read from line 0, a finished job whose log was not kept is `NOT_FOUND` (404); one whose log may
+  still be kept, like a job with no output yet, is `CONFLICT` (409) without `follow`, which waits for it. An older
+  service's 410 for a finished job is `GONE` from line 0 and `cut_short` after it. `await logs.lines()` collects them.
+
 ## Examples
 
 ### Test a build on a real iPhone in CI
@@ -176,6 +213,14 @@ await fake.close();
 The fake also runs as a server: `npx embody-fake` (from a consumer) or `npm run fake` (here) listens on
 `127.0.0.1:8790` (`FAKE_PORT`, `FAKE_HOST`, `FAKE_QUEUE_MS`, `FAKE_PROVISION_MS`). User `alice` /
 `fake-access-key-alice` has the full catalog, `bob` an empty one.
+
+`startFake({ github: true })` adds made-up GitHub jobs and runner sessions for `alice`: job 9005 queued, 9004 running
+(`fake.appendJobLines(9004, texts, { end })` extends its live output, `fake.cutJobStreams(9004)` closes its streams),
+9003 and 9001 finished with a kept log, 9002 failed with none (its `/logs` answers 404).
+`fake.appendJobLines(9004, texts, { end: true, log: 'pending' })` ends the job with its log still to come (409), and
+`fake.setJobLog(id, 'kept' | 'pending' | 'lost')` keeps it, leaves it to come or loses it (404). `github: { logLinks: true }`
+gives finished jobs with a kept log a signed `log_url` and answers their `/logs` with 410, as a service with a CDN does.
+Without `github`, every `/v1/github/` route answers 404 `RUNNERS_NOT_AVAILABLE`.
 
 
 ## Limits

@@ -23,6 +23,8 @@ export interface FakeUser {
   orgId: number;
   userId: number;
   catalog: Catalog;
+  credits?: { available: number; usedToday: number | null };
+  concurrencyLimit?: number;
 }
 
 export interface Principal {
@@ -115,6 +117,7 @@ export interface LeaseServiceOptions {
   machineToken: string;
   deviceToken: string;
   codes: boolean;
+  orgScope: boolean;
   idempotencyMismatch: boolean;
   failures: Record<string, EndReason>;
   region: string;
@@ -247,16 +250,60 @@ export class LeaseService {
     return json(202, this.view(lease, true));
   }
 
-  list(principal: Principal, before: string): Reply {
-    const owned = [...this.leases.values()]
-      .filter((lease) => lease.user === principal.user)
-      .sort((a, b) => (a.id < b.id ? 1 : -1))
-      .filter((lease) => !before || lease.id < before)
-      .slice(0, 50);
-    owned.forEach((lease) => this.refresh(lease));
-    const body: Record<string, unknown> = { leases: owned.map((lease) => this.view(lease, false)) };
-    if (owned.length > 0) body.next_before = owned[owned.length - 1]!.id;
+  // As the service: unknown parameters are refused, and browser and runner sessions need browser=true.
+  list(principal: Principal, query: URLSearchParams): Reply {
+    for (const name of query.keys()) {
+      if (!listParameters.includes(name)) return apiError(400, `unknown query parameter "${name}"`, `use ${listParameters.join(', ')}`);
+    }
+    let limit = 50;
+    if (query.has('limit')) {
+      limit = Number(query.get('limit'));
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50) return apiError(400, 'limit must be 1 to 50', 'read further pages with before=<next_before>');
+    }
+    const browser = query.get('browser') ?? 'false';
+    if (!['true', 'false', '1', '0'].includes(browser)) return apiError(400, 'browser must be true or false', 'add browser=true to include browser sessions');
+    const statuses = listValues(query.getAll('status'));
+    if (statuses.some((status) => !listStatuses.includes(status))) {
+      return apiError(400, `invalid lease request: status must be one of [${listStatuses.join(' ')}]`);
+    }
+    const scope = query.get('scope') ?? '';
+    if (scope === 'org' && !this.options.orgScope) {
+      return apiError(403, "listing the org's leases is not enabled", 'list your own leases with scope=mine', 'ORG_SCOPE_DISABLED');
+    }
+    if (scope !== '' && scope !== 'mine' && scope !== 'org') return apiError(400, 'invalid lease request: scope must be mine or org');
+    const agents = listValues(query.getAll('agent'));
+    const search = (query.get('q') ?? '').trim().toLowerCase();
+    const before = query.get('before') ?? '';
+    const matching = [...this.leases.values()]
+      .filter((lease) => (scope === 'org' ? lease.user.orgId === principal.user.orgId : lease.user === principal.user))
+      .filter((lease) => browser === 'true' || browser === '1' || !sessionTemplates.includes(lease.template))
+      .sort((a, b) => (a.id < b.id ? 1 : -1));
+    matching.forEach((lease) => this.refresh(lease));
+    const filtered = matching
+      .filter((lease) => statuses.length === 0 || statuses.includes(listStatus(lease)))
+      .filter((lease) => agents.length === 0 || agents.includes(lease.client?.ide ?? lease.labels?.agent ?? 'unknown'))
+      .filter((lease) => !search || lease.id.toLowerCase().includes(search) || (lease.name ?? '').toLowerCase().includes(search));
+    const page = filtered.filter((lease) => !before || lease.id < before).slice(0, limit);
+    const body: Record<string, unknown> = { leases: page.map((lease) => this.view(lease, false)), total: filtered.length };
+    if (page.length > 0) body.next_before = page[page.length - 1]!.id;
     return json(200, body);
+  }
+
+  // The org's leases, runner sessions left out; credits and the plan's limit come from the user.
+  usage(principal: Principal): Reply {
+    let running = 0;
+    let queued = 0;
+    for (const lease of this.leases.values()) {
+      if (lease.user.orgId !== principal.user.orgId || sessionTemplates.includes(lease.template)) continue;
+      this.refresh(lease);
+      if (lease.state === 'ready' || lease.state === 'recovering' || lease.state === 'releasing') running++;
+      if (lease.state === 'queued' || lease.state === 'provisioning') queued++;
+    }
+    const credits = principal.user.credits ?? { available: 100, usedToday: 0 };
+    return json(200, {
+      credits: { available: credits.available, used_today: credits.usedToday },
+      concurrency: { running, queued, limit: principal.user.concurrencyLimit ?? 5 },
+    });
   }
 
   async get(principal: Principal, id: string, waitParam: string | null): Promise<Reply> {
@@ -699,7 +746,24 @@ function leaseKind(template: string): string {
   return 'desktop-macos';
 }
 
-function ulid(now: number): string {
+const listParameters = ['scope', 'status', 'agent', 'q', 'before', 'limit', 'browser'];
+const listStatuses = ['queued', 'running', 'completed', 'idle_timeout', 'stopped', 'error'];
+export const sessionTemplates = ['browser-linux', 'browser-mac', 'github-runner', 'github-runner-mac'];
+
+function listValues(values: string[]): string[] {
+  return values.flatMap((value) => value.split(',')).map((value) => value.trim()).filter((value) => value !== '');
+}
+
+function listStatus(lease: FakeLease): string {
+  if (lease.state === 'queued' || lease.state === 'provisioning') return 'queued';
+  if (lease.state === 'ready' || lease.state === 'recovering' || lease.state === 'releasing') return 'running';
+  if (lease.endReason === 'user' || lease.endReason === 'credits_exhausted') return 'stopped';
+  if (lease.endReason === 'idle') return 'idle_timeout';
+  if (lease.endReason && ['setup_failed', 'no_capacity', 'device_lost', 'billing_unavailable'].includes(lease.endReason)) return 'error';
+  return 'completed';
+}
+
+export function ulid(now: number): string {
   let time = '';
   for (let value = now, index = 0; index < 10; index++, value = Math.floor(value / 32)) time = crockford[value % 32] + time;
   let random = '';
@@ -707,7 +771,7 @@ function ulid(now: number): string {
   return time + random;
 }
 
-function iso(ms: number): string {
+export function iso(ms: number): string {
   return new Date(ms).toISOString();
 }
 

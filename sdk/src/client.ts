@@ -1,8 +1,24 @@
 import { classifyConflict } from './conflicts.ts';
 import { AgentInfraError } from './errors.ts';
+import { GitHubAPI } from './github.ts';
 import { Lease, type DeviceLogs, type LeaseHost, type WaitOptions } from './lease.ts';
 import { sleep, Transport, type RetryOptions } from './transport.ts';
-import type { ActivityEntry, CreateLeaseRequest, LeaseActivity, LeaseAppInstalled, LeaseClient, LeaseMetrics, LeaseView, Recording, RecordingStarted, ScreenTarget, TemplateCatalog } from './types.ts';
+import type {
+  ActivityEntry,
+  CreateLeaseRequest,
+  LeaseActivity,
+  LeaseAppInstalled,
+  LeaseClient,
+  LeaseList,
+  LeaseListStatus,
+  LeaseMetrics,
+  LeaseView,
+  Recording,
+  RecordingStarted,
+  ScreenTarget,
+  TemplateCatalog,
+  Usage,
+} from './types.ts';
 
 export interface ClientOptions {
   baseUrl?: string;
@@ -36,14 +52,35 @@ export interface CreateLeaseOptions {
   onProgress?: (view: LeaseView) => void;
 }
 
+export interface ListLeasesOptions {
+  before?: string;
+  limit?: number;
+  scope?: 'mine' | 'org';
+  status?: LeaseListStatus | LeaseListStatus[];
+  agent?: string | string[];
+  q?: string;
+  // Browser and GitHub runner sessions are left out without it.
+  browser?: boolean;
+}
+
+export interface LeasePage {
+  leases: Lease[];
+  nextBefore?: string;
+  total?: number;
+}
+
 export const version = '0.1.0';
 // The Embody API in production; EMBODY_API_URL or baseUrl points elsewhere (for example stage).
 export const defaultBaseUrl = 'https://embody-api.lambdatest.com';
 const defaultWaitTimeoutMs = 15 * 60_000;
+// A token goes into the Authorization header as it is; a username and an access key are base64 there.
+const bearerCharacter = /[^\x21-\x7e]/;
+const controlCharacter = /[\x00-\x1f\x7f]/;
 const maxInFlightRetries = 5;
 
 export class Client {
   readonly leases: LeasesAPI;
+  readonly github: GitHubAPI;
   readonly transport: Transport;
   private readonly tracked = new Set<Lease>();
   private exitHookInstalled = false;
@@ -53,9 +90,9 @@ export class Client {
     // AGENT_INFRA_API_URL and LT_AGENT_TOKEN are the names before Embody, still read.
     const baseUrl = (options.baseUrl ?? env.EMBODY_API_URL ?? env.AGENT_INFRA_API_URL ?? defaultBaseUrl).replace(/\/+$/, '');
     if (!baseUrl) throw new AgentInfraError('INVALID_ARGUMENT', 'no base URL', { nextStep: `pass baseUrl to new Client() or leave it out for ${defaultBaseUrl}` });
-    const token = options.token ?? (options.username ? undefined : (env.EMBODY_TOKEN ?? env.LT_AGENT_TOKEN));
-    const username = options.username ?? (token ? undefined : env.LT_USERNAME);
-    const accessKey = options.accessKey ?? (token ? undefined : env.LT_ACCESS_KEY);
+    const token = credential('token', options.token ?? (options.username ? undefined : (env.EMBODY_TOKEN ?? env.LT_AGENT_TOKEN)), bearerCharacter);
+    const username = credential('username', options.username ?? (token ? undefined : env.LT_USERNAME), controlCharacter);
+    const accessKey = credential('access key', options.accessKey ?? (token ? undefined : env.LT_ACCESS_KEY), controlCharacter);
     let authorization: string;
     if (token) authorization = `Bearer ${token}`;
     else if (username && accessKey) authorization = `Basic ${btoa(`${username}:${accessKey}`)}`;
@@ -69,11 +106,18 @@ export class Client {
       userAgent: `lambdatest-agent-sdk-ts/${version}`,
     });
     this.leases = new LeasesAPI(this, this.transport, options.notReadyTimeoutMs ?? 30_000);
+    this.github = new GitHubAPI(this.transport, this.leases);
   }
 
   async templates(): Promise<TemplateCatalog> {
     const response = await this.transport.request({ method: 'GET', url: `${this.transport.options.baseUrl}/v1/templates`, context: 'list templates', idempotent: true });
     return response.json<TemplateCatalog>();
+  }
+
+  // The org's credits and its leases against its plan's limit; runner sessions are not counted.
+  async usage(): Promise<Usage> {
+    const response = await this.transport.request({ method: 'GET', url: `${this.transport.options.baseUrl}/v1/usage`, context: 'read usage', idempotent: true });
+    return response.json<Usage>();
   }
 
   track(lease: Lease): void {
@@ -276,14 +320,20 @@ export class LeasesAPI implements LeaseHost {
     return response.json<LeaseAppInstalled>();
   }
 
-  async list(options: { before?: string } = {}): Promise<{ leases: Lease[]; nextBefore?: string }> {
-    const query = options.before ? `?before=${encodeURIComponent(options.before)}` : '';
-    const page = (await this.transport.request({ method: 'GET', url: this.url(`/v1/leases${query}`), context: 'list leases', idempotent: true })).json<{
-      leases: LeaseView[];
-      next_before?: string;
-    }>();
-    const result: { leases: Lease[]; nextBefore?: string } = { leases: page.leases.map((view) => new Lease(this, view)) };
+  async list(options: ListLeasesOptions = {}): Promise<LeasePage> {
+    const query = new URLSearchParams();
+    if (options.before) query.set('before', options.before);
+    if (options.limit !== undefined) query.set('limit', String(options.limit));
+    if (options.scope) query.set('scope', options.scope);
+    for (const status of options.status === undefined ? [] : [options.status].flat()) query.append('status', status);
+    for (const agent of options.agent === undefined ? [] : [options.agent].flat()) query.append('agent', agent);
+    if (options.q) query.set('q', options.q);
+    if (options.browser !== undefined) query.set('browser', String(options.browser));
+    const search = query.size > 0 ? `?${query}` : '';
+    const page = (await this.transport.request({ method: 'GET', url: this.url(`/v1/leases${search}`), context: 'list leases', idempotent: true })).json<LeaseList>();
+    const result: LeasePage = { leases: page.leases.map((view) => new Lease(this, view)) };
     if (page.next_before) result.nextBefore = page.next_before;
+    if (page.total !== undefined) result.total = page.total;
     return result;
   }
 
@@ -338,4 +388,16 @@ export class LeasesAPI implements LeaseHost {
   forget(lease: Lease): void {
     for (const tracked of this.client.activeLeases) if (tracked.id === lease.id) this.client.forget(tracked);
   }
+}
+
+// Trimmed. A line break or another character a header cannot carry is refused before any request, as fetch's error for
+// such a header shows its value; this error never does.
+function credential(name: string, value: string | undefined, refused: RegExp): string | undefined {
+  const trimmed = value?.trim();
+  if (trimmed && refused.test(trimmed)) {
+    throw new AgentInfraError('INVALID_ARGUMENT', `the ${name} has a line break or another character an HTTP header cannot carry`, {
+      nextStep: `check the ${name} given to new Client() or in the environment; it is not shown here`,
+    });
+  }
+  return trimmed || undefined;
 }

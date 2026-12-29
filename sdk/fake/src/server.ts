@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { GitHubService, runnersNotAvailable, type FakeJobLog, type GitHubFakeOptions } from './github.ts';
 import { apiError, header, json, readBody, send, sendHalf, type Reply } from './http.ts';
 import { defaultTimings, LeaseService, type Catalog, type EndReason, type FakeLease, type FakeUser, type Principal, type Timings } from './leases.ts';
 import { DeviceMachine } from './machines/device.ts';
@@ -26,8 +27,8 @@ export const emptyCatalog: Catalog = {
 };
 
 export const defaultUsers: FakeUser[] = [
-  { username: 'alice', accessKey: 'fake-access-key-alice', orgId: 101, userId: 1001, catalog: fullCatalog },
-  { username: 'bob', accessKey: 'fake-access-key-bob', orgId: 102, userId: 1002, catalog: emptyCatalog },
+  { username: 'alice', accessKey: 'fake-access-key-alice', orgId: 101, userId: 1001, catalog: fullCatalog, credits: { available: 250.5, usedToday: 12.25 }, concurrencyLimit: 5 },
+  { username: 'bob', accessKey: 'fake-access-key-bob', orgId: 102, userId: 1002, catalog: emptyCatalog, credits: { available: 0, usedToday: null }, concurrencyLimit: 1 },
 ];
 
 export interface Fault {
@@ -56,12 +57,18 @@ export interface FakeOptions {
   resourceServers?: ResourceServer[];
   allowHttpClientMetadata?: boolean;
   deviceLogPageBytes?: number;
+  // Serves the GitHub job routes, with made-up jobs and runner sessions of the first user's org; without it they
+  // answer a plain 404, as a service without GitHub runners does.
+  github?: boolean | GitHubFakeOptions;
+  // LIST_ORG_SCOPE: GET /v1/leases?scope=org lists the org's leases instead of answering 403.
+  orgScope?: boolean;
 }
 
 const unauthorizedNextStep = 'send base64 of your LambdaTest username:access_key as a bearer token';
 
 export class Fake {
   readonly service: LeaseService;
+  readonly github: GitHubService | undefined;
   readonly oauth: OAuthServer;
   readonly users: FakeUser[];
   readonly timings: Timings;
@@ -92,11 +99,15 @@ export class Fake {
       machineToken: randomBytes(16).toString('hex'),
       deviceToken: randomBytes(16).toString('hex'),
       codes: options.codes ?? false,
+      orgScope: options.orgScope ?? false,
       idempotencyMismatch: options.idempotencyMismatch ?? false,
       failures: options.failures ?? {},
       region: options.region ?? 'us-east-1',
       deviceLogPageBytes: options.deviceLogPageBytes ?? 8 * 1024 * 1024,
     });
+    this.github = options.github
+      ? new GitHubService({ clock, github: options.github === true ? {} : options.github, publicUrl: () => this.url, leases: this.service, owner: this.users[0]! })
+      : undefined;
     this.oauth = new OAuthServer({
       clock,
       issuer: () => this.url,
@@ -187,6 +198,23 @@ export class Fake {
     this.service.exhaustCredits(this.lease(id));
   }
 
+  appendJobLines(id: number, texts: string[], options: { end?: boolean; log?: FakeJobLog } = {}): void {
+    this.gitHub().appendLines(id, texts, options.end, options.log);
+  }
+
+  setJobLog(id: number, log: FakeJobLog): void {
+    this.gitHub().setLog(id, log);
+  }
+
+  cutJobStreams(id: number): void {
+    this.gitHub().cutStreams(id);
+  }
+
+  private gitHub(): GitHubService {
+    if (!this.github) throw new Error('the fake was started without github');
+    return this.github;
+  }
+
   private user(username: string): FakeUser {
     const user = this.users.find((item) => item.username === username);
     if (!user) throw new Error(`no fake user ${username}`);
@@ -256,6 +284,25 @@ export class Fake {
     const toolbox = /^\/v1\/leases\/([^/]+)\/toolbox\/(.*)$/.exec(path);
     if (toolbox) return this.proxy(method, decodeURIComponent(toolbox[1]!), toolbox[2]!, url.searchParams, request, body);
 
+    if (this.github && method === 'GET' && path.startsWith('/cdn/')) {
+      const reply = this.github.cdn(path, url.searchParams, header(request.headers, 'authorization'));
+      if (reply) return reply;
+    }
+    if (!this.github && path.startsWith('/v1/github/')) return runnersNotAvailable();
+    const gitHubRoute = /^\/v1\/github\/jobs(?:\/([^/]+)(\/logs)?)?$/.exec(path);
+    if (method === 'GET' && (path === '/v1/usage' || (gitHubRoute && this.github))) {
+      const principal = this.authenticate(header(request.headers, 'authorization'));
+      if (!principal) {
+        const reason = header(request.headers, 'authorization') ? 'unknown API key' : 'missing credential';
+        return apiError(401, reason, unauthorizedNextStep, this.options.codes ? 'UNAUTHORIZED' : '');
+      }
+      if (!gitHubRoute) return this.service.usage(principal);
+      const [, id, logs] = gitHubRoute;
+      if (!id) return this.github!.list(principal, url.searchParams);
+      if (!logs) return this.github!.get(principal, decodeURIComponent(id));
+      return this.github!.logs(principal, decodeURIComponent(id), url.searchParams, header(request.headers, 'last-event-id'));
+    }
+
     const leaseRoute = /^\/v1\/(templates|leases)(?:\/([^/]+))?(\/extend|\/metrics|\/device-logs|\/activity|\/recording\/start|\/recording\/stop|\/recordings\/[^/]+|\/apps\/install)?$/.exec(path);
     if (!leaseRoute) return { status: 404, headers: { 'content-type': 'text/plain' }, body: '404 page not found' };
     const principal = this.authenticate(header(request.headers, 'authorization'));
@@ -269,7 +316,7 @@ export class Fake {
     if (collection === 'leases' && id && suffix === '/device-logs' && method === 'GET') return this.service.endedDeviceLogs(principal, decodeURIComponent(id));
     if (collection === 'leases' && id && suffix === '/activity' && method === 'GET') return this.service.activityLog(principal, decodeURIComponent(id), url.searchParams.get('offset'));
     if (collection === 'leases' && !id && method === 'POST') return this.service.create(principal, body, header(request.headers, 'idempotency-key'));
-    if (collection === 'leases' && !id && method === 'GET') return this.service.list(principal, url.searchParams.get('before') ?? '');
+    if (collection === 'leases' && !id && method === 'GET') return this.service.list(principal, url.searchParams);
     if (collection === 'leases' && id && !suffix && method === 'GET') return this.service.get(principal, decodeURIComponent(id), url.searchParams.get('wait'));
     if (collection === 'leases' && id && !suffix && method === 'DELETE') return this.service.release(principal, decodeURIComponent(id));
     if (collection === 'leases' && id && suffix === '/extend' && method === 'POST') return this.service.extend(principal, decodeURIComponent(id), body);
