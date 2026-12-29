@@ -1,0 +1,17 @@
+name: Embody check
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  hello:
+    runs-on: embody-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    steps:
+      - name: Show the machine
+        run: |
+          echo "Hello from TestMu Embody" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Runner: $RUNNER_NAME ($(uname -m), $(nproc) vCPUs)" | tee -a "$GITHUB_STEP_SUMMARY"
