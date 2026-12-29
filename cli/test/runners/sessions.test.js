@@ -8,7 +8,57 @@ const sessionNext =
   "next: `embody runners list` shows your sessions. A session can be read only by the user its GitHub App installation is connected to\n";
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
 
-test("usage shows credits and concurrency", async (t) => {
+const runnerUsage = {
+  month: {
+    since: "2026-12-01T00:00:00Z",
+    minutes: 125,
+    credits: 47.5,
+    machines: [
+      { machine: "embody-2vcpu-ubuntu-2604", minutes: 100, credits: 20, credits_per_min: 0.2 },
+      { machine: "embody-macos-latest", minutes: 25, credits: 27.5, credits_per_min: 1.1 },
+    ],
+  },
+  concurrency: { running: 1, queued: 2, limit: 1 },
+  hours: [],
+};
+
+test("usage shows credits, and the runner jobs' minutes and credits this month and how many run against the limit", async (t) => {
+  const session = await start(undefined, t);
+  session.fake.inject({ path: "/v1/github/usage", status: 200, body: runnerUsage, times: 2 });
+  const got = await session.run("usage");
+  assert.equal(got.exit, 0, got.stderr);
+  assert.equal(
+    got.stdout,
+    "credits available             250.50\n" +
+      "credits used today (UTC)      12.25\n" +
+      "runner minutes this month     125 (since 2026-12-01T00:00:00Z)\n" +
+      "runner credits this month     47.50\n" +
+      "  embody-2vcpu-ubuntu-2604    100 minutes, 20.00 credits at 0.20 a minute\n" +
+      "  embody-macos-latest         25 minutes, 27.50 credits at 1.10 a minute\n" +
+      "runner jobs running           1\n" +
+      "runner jobs queued            2\n" +
+      "runner jobs at once, at most  1\n",
+  );
+  assert.deepEqual(JSON.parse((await session.run("usage", "--json")).stdout), {
+    credits: { available: 250.5, used_today: 12.25 },
+    concurrency: { running: 0, queued: 0, limit: 5 },
+    runners: runnerUsage,
+  });
+});
+
+test("usage says what it does not know of the runner jobs", async (t) => {
+  const session = await start(undefined, t);
+  const unknown = { month: { since: "2026-12-01T00:00:00Z", minutes: 3.25, credits: null, machines: [{ machine: "embody-2vcpu-ubuntu-2404", minutes: 3.25, credits: null, credits_per_min: null }] },
+    concurrency: { running: 0, queued: 0 }, hours: [] };
+  session.fake.inject({ path: "/v1/github/usage", status: 200, body: unknown });
+  const got = await session.run("usage");
+  assert.deepEqual(row(got.stdout, "runner minutes this month"), ["runner minutes this month", "3.3 (since 2026-12-01T00:00:00Z)"]);
+  assert.deepEqual(row(got.stdout, "runner credits this month"), ["runner credits this month", "unknown"]);
+  assert.deepEqual(row(got.stdout, "embody-2vcpu-ubuntu-2404"), ["embody-2vcpu-ubuntu-2404", "3.3 minutes"]);
+  lacks(got.stdout, "at most");
+});
+
+test("usage from an API without runner usage shows the leases, and says so", async (t) => {
   const session = await start(undefined, t);
   const got = await session.run("usage");
   assert.equal(got.exit, 0, got.stderr);
@@ -19,12 +69,18 @@ test("usage shows credits and concurrency", async (t) => {
       "leases running            0\n" +
       "leases queued             0\n" +
       "leases at once, at most   5\n" +
-      "GitHub runner jobs spend these credits, but are not among these leases: `embody runners list --state running` lists them.\n",
+      "GitHub runner jobs spend these credits, but are not among these leases: `embody runners list --state running` lists them.\n" +
+      "runner usage is not available from this API\n",
   );
   assert.deepEqual(JSON.parse((await session.run("usage", "--json")).stdout), {
     credits: { available: 250.5, used_today: 12.25 },
     concurrency: { running: 0, queued: 0, limit: 5 },
+    runners: null,
   });
+  session.fake.inject({ path: "/v1/github/usage", status: 500, body: { error: "billing did not answer" } });
+  const failed = await session.run("usage");
+  assert.equal(failed.exit, 1);
+  has(failed.stderr, "billing did not answer");
 });
 
 test("usage says when today's credits are unknown", async (t) => {
@@ -185,6 +241,7 @@ test("setup of an org that has not set TestMu Embody Runners up says how, with t
     "credits available 0.00\n",
     "TestMu Embody Runners is not set up for this organization yet:\n  1. Install the TestMu AI Cloud GitHub App on your GitHub organization.\n",
     "       runs-on: embody-2vcpu-ubuntu-2604\n",
+    "     Labels: Linux: embody-2vcpu-ubuntu-2604, embody-2vcpu-ubuntu-2404 and their -arm forms (larger sizes: see the labels list), macOS: embody-macos-latest\n",
     "  3. Once the workflow runs, `embody runners jobs list` shows the job.\n",
     "next: install the TestMu AI Cloud GitHub App on your GitHub organization if you haven't yet, then run a job with runs-on: embody-…; its jobs are listed here once they run (an installation is seen at its first job)\n",
   );
@@ -239,7 +296,11 @@ test("setup takes the runs-on line and the labels from the API, in its environme
       { label: "stage-embody-8vcpu-ubuntu-2404", os: "ubuntu", version: "24.04", arch: "x64", vcpus: 8, available: true },
       { label: "stage-embody-2vcpu-ubuntu-2604", os: "ubuntu", version: "26.04", arch: "x64", vcpus: 2, available: true },
       { label: "stage-embody-2vcpu-ubuntu-2404-arm", os: "ubuntu", version: "24.04", arch: "arm64", vcpus: 2, available: false },
-      { label: "stage-embody-macos-latest", os: "macos", version: "26", arch: "arm64", available: true },
+      { label: "stage-embody-2vcpu-ubuntu-2604-arm", os: "ubuntu", version: "26.04", arch: "arm64", vcpus: 2, available: true },
+      { label: "stage-embody-macos-latest", os: "macos", version: "26", arch: "arm64", vcpus: 6, available: true },
+      { label: "stage-embody-macos-tahoe", os: "macos", version: "26", arch: "arm64", vcpus: 6, available: true },
+      { label: "stage-embody-6vcpu-macos-26", os: "macos", version: "26", arch: "arm64", vcpus: 6, available: true },
+      { label: "stage-embody-10vcpu-macos-latest", os: "macos", version: "26", arch: "arm64", vcpus: 10, available: true },
     ],
     from_github: [{ from: "ubuntu-latest", to: "stage-embody-2vcpu-ubuntu-2604", note: "Ubuntu 26.04, as GitHub's ubuntu-latest." }],
     not_served: [{ match: "*", reason: "Embody has no machine for this label." }],
@@ -250,8 +311,9 @@ test("setup takes the runs-on line and the labels from the API, in its environme
   has(
     got.stdout,
     "       runs-on: stage-embody-2vcpu-ubuntu-2604\n",
-    "     Labels: Linux: stage-embody-2vcpu-ubuntu-2404, stage-embody-2vcpu-ubuntu-2604 (also 8 vcpu), macOS: stage-embody-macos-latest\n",
+    "     Labels: Linux: stage-embody-2vcpu-ubuntu-2404, stage-embody-2vcpu-ubuntu-2604, stage-embody-2vcpu-ubuntu-2604-arm (also 8 vcpu), " +
+      "macOS: stage-embody-macos-latest, stage-embody-macos-tahoe\n",
   );
-  lacks(got.stdout, "-arm");
+  lacks(got.stdout, "2404-arm", "vcpu-macos");
   assert.equal(JSON.parse((await session.run("setup", "--json")).stdout).runs_on, "stage-embody-2vcpu-ubuntu-2604");
 });

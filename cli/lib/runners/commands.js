@@ -6,8 +6,6 @@ import { NO_VALUE, byteCount, cell, credits, elapsed, json, seconds, stamp, tabl
 
 const PAGE_SIZE = 50;
 const MAX_KEY_BYTES = 4096;
-// The API keeps a finished job's log for 10 minutes after its runner ends: later, a log that is not there will not come.
-const LOGS_KEPT_WITHIN_MS = 15 * 60_000;
 const JOB_STATUSES = ["queued", "in_progress", "completed"];
 const JOB_CONCLUSIONS = ["success", "failure", "neutral", "cancelled", "skipped", "timed_out", "action_required"];
 // A runner session's state in the words --state takes, and the API's list statuses for each. A session whose job
@@ -15,18 +13,20 @@ const JOB_CONCLUSIONS = ["success", "failure", "neutral", "cancelled", "skipped"
 const RUNNER_STATES = { queued: ["queued"], running: ["running"], ended: ["completed", "idle_timeout", "stopped", "error"] };
 // The runs-on line and labels to show when the API does not answer GET /v1/github/labels (an older build).
 export const RUNS_ON = "embody-2vcpu-ubuntu-2604";
-const LABELS = "Linux: embody-2vcpu-ubuntu-2604, embody-2vcpu-ubuntu-2404, and the same with -arm for arm64 (also 4, 8, 16 or 32 vcpu), macOS: embody-macos-latest";
+const LABELS = "Linux: embody-2vcpu-ubuntu-2604, embody-2vcpu-ubuntu-2404 and their -arm forms (larger sizes: see the labels list), macOS: embody-macos-latest";
 const LABELS_TIMEOUT_MS = 5000;
+// How often a followed job that is queued is read again, for its waiting reason.
+const QUEUED_POLL_MS = 30_000;
 // The lease fields a runner session shows: never its token or its toolbox.
 const RUNNER_FIELDS = ["id", "name", "state", "result", "template", "os_version", "region", "user_id", "created_at", "ready_at", "released_at", "release_reason",
   "waiting_reason", "failure_reason", "end_remark", "credits_used", "credits_per_min"];
 const ALWAYS = new Set(["id", "state", "template", "created_at", "credits_used", "credits_per_min"]);
 
 const logsCutShort = (id) =>
-  `(the job is over, and its last lines may be missing here: \`${NAME} jobs logs ${id}\` prints the whole log, which is kept a few minutes after the end)\n`;
+  `(the job is over, and its last lines may be missing here: \`${NAME} jobs logs ${id}\` prints the whole log, which Embody keeps; if it is not there, read it on GitHub)\n`;
 // The API gets a job's steps when it starts and when it ends.
 const stepsNote = (id) => `These are the steps as the job started: \`${NAME} jobs logs ${id} --follow\` shows the step it is on.\n`;
-// The API counts runner jobs against a limit of their own, which it does not show.
+// For an API without GET /v1/github/usage, which shows only the leases.
 const runnersNote = `GitHub runner jobs spend these credits, but are not among these leases: \`${NAME} list --state running\` lists them.\n`;
 
 // What ubuntu-latest moves to and the labels that run, in the API's environment's spelling (stage-embody-… on stage),
@@ -45,9 +45,11 @@ async function runnerLabels(client) {
     const runsOn = moves?.find((move) => move.from === "ubuntu-latest")?.to;
     const running = (machines ?? []).filter((machine) => machine.available);
     if (!runsOn || running.length === 0) return { runsOn: RUNS_ON, labels: LABELS };
-    const linux = running.filter((machine) => machine.os === "ubuntu" && machine.vcpus === 2).map((machine) => machine.label);
-    const mac = running.filter((machine) => machine.os === "macos" && !machine.vcpus).map((machine) => machine.label);
-    const sizes = [...new Set(running.filter((machine) => machine.os === "ubuntu" && machine.vcpus !== 2).map((machine) => machine.vcpus))].sort((a, b) => a - b);
+    // By the label, not vcpus: the API gives the unsized Mac labels (embody-macos-latest…) their machine's vcpus too.
+    const size = (machine) => Number(/-(\d+)vcpu-/.exec(machine.label ?? "")?.[1] ?? 0);
+    const linux = running.filter((machine) => machine.os === "ubuntu" && size(machine) === 2).map((machine) => machine.label);
+    const mac = running.filter((machine) => machine.os === "macos" && !size(machine)).map((machine) => machine.label);
+    const sizes = [...new Set(running.filter((machine) => machine.os === "ubuntu" && size(machine) > 2).map(size))].sort((a, b) => a - b);
     const parts = [`Linux: ${linux.join(", ")}${sizes.length ? ` (also ${sizes.join(", ")} vcpu)` : ""}`];
     if (mac.length) parts.push(`macOS: ${mac.join(", ")}`);
     return { runsOn, labels: parts.join(", ") };
@@ -223,25 +225,50 @@ const setup = {
   },
 };
 
+// The runner jobs' minutes and credits this month and how many run now, or null from an API that does not serve them.
+async function runnerUsage(client) {
+  const { transport } = client;
+  try {
+    const response = await transport.request({ method: "GET", url: `${transport.options.baseUrl}/v1/github/usage`, context: "read the runner usage", idempotent: true });
+    return await response.json();
+  } catch (error) {
+    const failure = explain(error);
+    if (failure.status === 404) return null;
+    throw failure;
+  }
+}
+
+const minutes = (count) => (typeof count !== "number" ? NO_VALUE : Number.isInteger(count) ? String(count) : count.toFixed(1));
+const known = (amount) => (typeof amount === "number" ? credits(amount) : "unknown");
+
 const usage = {
   name: "usage",
   usage: "usage",
-  about: "Show the organization's credits, and its leases against its plan's limit",
+  about: "Show the organization's credits, and its runner jobs' minutes and credits this month and how many run",
   async run(inv, args) {
     parse(inv, this, args);
     const { client } = clientOf(inv);
     const used = await call(client.usage());
-    if (inv.json) return inv.out(json(used));
-    const today = used.credits.used_today;
-    inv.out(
-      table([
-        ["credits available", credits(used.credits.available)],
-        ["credits used today (UTC)", typeof today === "number" ? credits(today) : "unknown"],
-        ["leases running", String(used.concurrency.running)],
-        ["leases queued", String(used.concurrency.queued)],
-        ["leases at once, at most", String(used.concurrency.limit)],
-      ]) + runnersNote,
-    );
+    const runners = await runnerUsage(client);
+    if (inv.json) return inv.out(json({ ...used, runners }));
+    const rows = [["credits available", credits(used.credits.available)], ["credits used today (UTC)", known(used.credits.used_today)]];
+    if (!runners) {
+      rows.push(["leases running", String(used.concurrency.running)], ["leases queued", String(used.concurrency.queued)],
+        ["leases at once, at most", String(used.concurrency.limit)]);
+      return inv.out(`${table(rows)}${runnersNote}runner usage is not available from this API\n`);
+    }
+    const { month = {}, concurrency = {} } = runners;
+    rows.push(["runner minutes this month", `${minutes(month.minutes)}${month.since ? ` (since ${stamp(month.since)})` : ""}`],
+      ["runner credits this month", known(month.credits)]);
+    for (const machine of month.machines ?? []) {
+      let text = `${minutes(machine.minutes)} minutes`;
+      if (typeof machine.credits === "number") text += `, ${credits(machine.credits)} credits`;
+      if (typeof machine.credits_per_min === "number") text += ` at ${credits(machine.credits_per_min)} a minute`;
+      rows.push([`  ${cell(machine.machine)}`, text]);
+    }
+    rows.push(["runner jobs running", String(concurrency.running ?? 0)], ["runner jobs queued", String(concurrency.queued ?? 0)]);
+    if (typeof concurrency.limit === "number") rows.push(["runner jobs at once, at most", String(concurrency.limit)]);
+    inv.out(table(rows));
   },
 };
 
@@ -367,10 +394,12 @@ const jobsList = {
       return;
     }
     const now = inv.io.now();
-    const rows = [["ID", "STATUS", "CONCLUSION", "CREATED", "QUEUED", "DURATION", "LABEL", "REPOSITORY", "BRANCH", "WORKFLOW", "NAME"]];
+    // The WAITING column only when a job has a reason, so the usual table stays narrow.
+    const waits = page.jobs.some((job) => job.waiting_reason);
+    const rows = [["ID", "STATUS", ...(waits ? ["WAITING"] : []), "CONCLUSION", "CREATED", "QUEUED", "DURATION", "LABEL", "REPOSITORY", "BRANCH", "WORKFLOW", "NAME"]];
     for (const job of page.jobs) {
-      rows.push([String(job.id), cell(job.status), cell(job.conclusion), stamp(job.created_at), queued(job, now), elapsed(job.started_at, job.completed_at, now),
-        cell(job.label), cell(job.repository), cell(job.branch), cell(job.workflow), cell(job.name)]);
+      rows.push([String(job.id), cell(job.status), ...(waits ? [cell(job.waiting_reason?.code)] : []), cell(job.conclusion), stamp(job.created_at), queued(job, now),
+        elapsed(job.started_at, job.completed_at, now), cell(job.label), cell(job.repository), cell(job.branch), cell(job.workflow), cell(job.name)]);
     }
     inv.out(table(rows));
     if (page.nextBefore) inv.out(`older jobs: --before ${page.nextBefore}\n`);
@@ -395,30 +424,38 @@ const jobsView = {
     const now = inv.io.now();
     const conclusion = job.conclusion ? ` (${job.conclusion})` : "";
     const runner = (job.runner?.name ?? "") + (job.runner?.lease_id ? ` in session ${job.runner.lease_id}` : "");
-    inv.out(
-      table([
-        ["job", `${job.id} ${cell(job.name)}`],
-        ["workflow", cell(job.workflow)],
-        ["repository", cell(job.repository)],
-        ["branch", `${cell(job.branch)} at ${cell(job.commit)}`],
-        ["run", `${job.run?.id ?? 0}, attempt ${job.run?.attempt ?? 0}`],
-        ["status", cell(job.status + conclusion)],
-        ["label", cell(job.label)],
-        ["runner", cell(runner)],
-        ["created", stamp(job.created_at)],
-        ["started", stamp(job.started_at)],
-        ["completed", stamp(job.completed_at)],
-        ["queued for", queued(job, now)],
-        ["ran for", elapsed(job.started_at, job.completed_at, now)],
-        ["on GitHub", cell(job.url)],
-      ]),
+    const rows = [
+      ["job", `${job.id} ${cell(job.name)}`],
+      ["workflow", cell(job.workflow)],
+      ["repository", cell(job.repository)],
+      ["branch", `${cell(job.branch)} at ${cell(job.commit)}`],
+    ];
+    // The API sends the pull request's number; its link is the repository's.
+    if (job.pull_request) rows.push(["pull request", cell(`#${job.pull_request}${job.repository ? ` https://github.com/${job.repository}/pull/${job.pull_request}` : ""}`)]);
+    rows.push(["run", `${job.run?.id ?? 0}, attempt ${job.run?.attempt ?? 0}`], ["status", cell(job.status + conclusion)]);
+    const waiting = job.waiting_reason;
+    if (waiting) rows.push(["waiting", waiting.message ? `${cell(waiting.message)} (${cell(waiting.code)})` : cell(waiting.code)]);
+    if (job.failed_step) rows.push(["failed at", cell(`step ${job.failed_step.number} ${job.failed_step.name ?? ""}`)]);
+    rows.push(
+      ["label", cell(job.label)],
+      ["runner", cell(runner)],
+      ["created", stamp(job.created_at)],
+      ["started", stamp(job.started_at)],
+      ["completed", stamp(job.completed_at)],
+      ["queued for", queued(job, now)],
+      ["ran for", elapsed(job.started_at, job.completed_at, now)],
     );
-    if (!job.steps?.length) return;
-    const rows = [["STEP", "STATUS", "CONCLUSION", "DURATION", "NAME"]];
-    for (const step of job.steps) {
-      rows.push([String(step.number), cell(step.status), cell(step.conclusion), step.completed_at ? elapsed(step.started_at, step.completed_at, now) : NO_VALUE, cell(step.name)]);
+    if (typeof job.credits_used === "number") {
+      rows.push(["credits", credits(job.credits_used) + (typeof job.credits_per_min === "number" ? ` at ${credits(job.credits_per_min)} a minute` : "")]);
     }
-    inv.out(`\n${table(rows)}`);
+    rows.push(["on GitHub", cell(job.url)]);
+    inv.out(table(rows));
+    if (!job.steps?.length) return;
+    const steps = [["STEP", "STATUS", "CONCLUSION", "DURATION", "NAME"]];
+    for (const step of job.steps) {
+      steps.push([String(step.number), cell(step.status), cell(step.conclusion), step.completed_at ? elapsed(step.started_at, step.completed_at, now) : NO_VALUE, cell(step.name)]);
+    }
+    inv.out(`\n${table(steps)}`);
     if (job.status === "in_progress") inv.out(stepsNote(id));
   },
 };
@@ -444,11 +481,67 @@ function printer(inv) {
   };
 }
 
+// What to do about the reason a queued job waits: following it would only wait.
+const WAITING_FIXES = {
+  free_minutes_used: "the Free plan's 10 hours of runner jobs are used: upgrade the plan, and queued jobs start",
+  no_plan: "the organization's plan does not include TestMu Embody Runners: choose a plan that does",
+  unknown_label: `the job's runs-on is not a TestMu Embody label: change it to one, such as ${RUNS_ON}`,
+  public_repository_not_allowed:
+    "the repository is public: an organization admin allows public repositories in the Default runner group (GitHub organization settings, Actions, Runner groups)",
+};
+
+function waitingFix(id, reason) {
+  return WAITING_FIXES[reason.code] ?? `the job waits: ${terminalText(reason.message || reason.code)}; \`${NAME} jobs view ${id}\` shows it`;
+}
+
+// While a followed job is queued, says why on stderr, and again when the reason changes. Best effort: the log is
+// what matters, so a failed read is let be.
+function watchQueued(inv, client, id) {
+  const seen = { status: "", reason: null };
+  let stopped = false;
+  let timer;
+  let said = "";
+  const check = async () => {
+    try {
+      const job = await client.github.jobs.get(id);
+      if (stopped) return;
+      seen.status = job.status;
+      seen.reason = job.waiting_reason ?? null;
+      if (job.status !== "queued") return;
+      const line = `queued: ${terminalText(job.waiting_reason?.message || "waiting for a runner")}\n`;
+      if (line !== said) inv.err(line);
+      said = line;
+    } catch {
+      // The log's own read says what is wrong.
+    }
+    if (stopped) return;
+    timer = setTimeout(check, inv.io.queuedPollMs ?? QUEUED_POLL_MS);
+    timer.unref?.();
+  };
+  check();
+  return {
+    seen,
+    stop() {
+      stopped = true;
+      clearTimeout(timer);
+    },
+  };
+}
+
 // A job without output here gets the CLI's own next step: how to wait for it, or where else to read it. A finished job
 // whose log is not kept answers 410, or 404 from a newer API.
-async function logsHint(inv, client, id, failure) {
+async function logsHint(client, id, failure) {
   if (!(failure instanceof RunnerError)) return failure;
-  if (failure.status === 409) failure.nextStep = `\`${NAME} jobs logs ${id} --follow\` waits for the job to start`;
+  if (failure.status === 409) {
+    failure.nextStep = `\`${NAME} jobs logs ${id} --follow\` waits for the job to start`;
+    try {
+      const job = await client.github.jobs.get(id);
+      if (job.waiting_reason) failure.nextStep = waitingFix(id, job.waiting_reason);
+    } catch {
+      // Without the job, following it is still the way to wait.
+    }
+    return failure;
+  }
   if (failure.status !== 410 && !(failure.status === 404 && failure.code === "NOT_FOUND")) return failure;
   let job;
   try {
@@ -458,39 +551,61 @@ async function logsHint(inv, client, id, failure) {
   }
   if (!job.url || (failure.status === 404 && job.status !== "completed")) return failure;
   failure.nextStep = `read the job's log on GitHub: ${job.url}`;
-  if (!job.completed_at || inv.io.now() - Date.parse(job.completed_at) < LOGS_KEPT_WITHIN_MS) {
-    failure.nextStep = `a finished job's log is kept here a few minutes after its end: retry then, or ${failure.nextStep}`;
-  }
   return failure;
+}
+
+// seen is what the watch last read of a job that printed nothing, or null once it has.
+function timedOut(id, timeout, seen) {
+  if (seen?.status === "queued") {
+    const nextStep = seen.reason ? waitingFix(id, seen.reason) : `\`${NAME} jobs view ${id}\` shows the job; follow it again with a longer --timeout`;
+    return new RunnerError("TIMEOUT", `job ${id} is still queued after ${seconds(timeout)}`, { nextStep });
+  }
+  return new RunnerError("TIMEOUT", `job ${id} is still running after ${seconds(timeout)}`, { nextStep: `\`${NAME} jobs logs ${id} --follow\` reads on` });
 }
 
 const jobsLogs = {
   name: "jobs logs",
-  usage: "jobs logs JOB_ID [--follow]",
+  usage: "jobs logs JOB_ID [--follow] [--timeout SECONDS]",
   about: "Print a finished job's log, or a running job's output",
-  example: `${NAME} jobs logs 9004 --follow`,
-  flags: [{ name: "follow", kind: "bool", usage: "read until the job ends, waiting for a job that has not started" }],
+  example: `${NAME} jobs logs 9004 --follow --timeout 1800`,
+  flags: [
+    { name: "follow", kind: "bool", usage: "read until the job ends, waiting for a job that has not started" },
+    { name: "timeout", kind: "int", usage: "with --follow, give up after this many seconds (default: 0, no limit)" },
+  ],
   // A finished job's whole log, or a running job's so far; with --follow, on until the job ends. A stream that closes
   // before that is read on from the last line printed.
   async run(inv, args) {
     const { flags, rest } = parse(inv, this, args, 1);
     const id = jobId(rest[0]);
+    if (flags.timeout < 0) throw new UsageError("--timeout is a number of seconds, 0 for no limit");
+    if (flags.timeout && !flags.follow) throw new UsageError("--timeout goes with --follow");
     const { client } = clientOf(inv);
     const options = { follow: flags.follow };
     if (inv.io.quietMs !== undefined) options.quietMs = inv.io.quietMs;
     if (inv.io.retryWaitMs !== undefined) options.retryWaitMs = inv.io.retryWaitMs;
+    const deadline = new AbortController();
+    const timer = flags.timeout ? setTimeout(() => deadline.abort(), flags.timeout * 1000) : undefined;
+    if (timer) options.signal = deadline.signal;
+    const watch = flags.follow ? watchQueued(inv, client, id) : undefined;
     const logs = client.github.jobs.logs(id, options);
     const print = printer(inv);
     const { stdout } = inv.io;
+    let read = false;
     try {
       for await (const line of logs) {
+        if (!read) watch?.stop();
+        read = true;
         print(line);
         if (stdout.writableNeedDrain) await once(stdout, "drain");
       }
     } catch (error) {
       // The reader is gone, as with `| head`: nothing is left to print to.
       if (error?.code === "EPIPE") return;
-      throw await logsHint(inv, client, id, explain(error, { missing: hints.noJobs, found: hints.job, fallback: hints.job }));
+      if (deadline.signal.aborted) throw timedOut(id, flags.timeout, read ? null : watch.seen);
+      throw await logsHint(client, id, explain(error, { missing: hints.noJobs, found: hints.job, fallback: hints.job }));
+    } finally {
+      clearTimeout(timer);
+      watch?.stop();
     }
     if (logs.stop === "cut_short") inv.err(logsCutShort(id));
   },

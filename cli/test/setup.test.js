@@ -133,6 +133,29 @@ test("a config file that is not plain JSON is left unchanged", () => {
   assert.equal(t.text(".cursor/mcp.json"), withComment);
 });
 
+test("--version, -v and version print the version and set nothing up", () => {
+  const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const t = setup([".cursor"], ["claude"]);
+  for (const args of [["--version"], ["-v"], ["version"], ["setup", "--version"]]) {
+    const r = t.run(...args);
+    assert.equal(r.code, 0, r.out);
+    assert.equal(r.out, `${version}\n`, args.join(" "));
+  }
+  assert.equal(existsSync(join(t.home, ".cursor/mcp.json")), false);
+  assert.equal(t.fake.calls(), "");
+});
+
+test("an unknown option is a usage error, and sets nothing up", () => {
+  const t = setup([".cursor"], ["claude"]);
+  for (const option of ["--verison", "-x", "--client"]) {
+    const r = t.run(option);
+    assert.equal(r.code, 2, r.out);
+    assert.ok(r.out.startsWith(`error: unknown option ${option}\n\nUsage: npx @testmuai/embody`), r.out);
+  }
+  assert.equal(existsSync(join(t.home, ".cursor/mcp.json")), false);
+  assert.equal(t.fake.calls(), "");
+});
+
 test("--dry-run changes nothing", () => {
   const t = setup([".cursor", ".codex"], ["claude"]);
   const { code, out } = t.run("--dry-run");

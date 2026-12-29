@@ -32,7 +32,7 @@ export async function start(options = { github: true }, t) {
     },
     run: (...args) => runWith(session, "", args),
     runWith: (stdin, ...args) => runWith(session, stdin, args),
-    // Runs in the background: out() is what it has printed so far.
+    // Runs in the background: out() and err() are what it has printed so far.
     spawn: (...args) => {
       const out = capture();
       const err = capture();
@@ -41,7 +41,7 @@ export async function start(options = { github: true }, t) {
         stdout: out.text,
         stderr: err.text,
       }));
-      return { done, out: () => out.text };
+      return { done, out: () => out.text, err: () => err.text };
     },
     calls: (part) => fake.requests.filter((request) => request.path.includes(part)),
   };

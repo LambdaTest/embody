@@ -8,7 +8,7 @@ const jobNext = "next: `embody runners jobs list` shows the jobs you can see\n";
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
 const LIVE = "== step 1: Set up job ==\nCurrent runner version: 2.300.0\nRunner name: embody-runner-9004\n== step 2: Run tests ==\n> example-app@1.0.0 test\n";
 const cutShort =
-  "(the job is over, and its last lines may be missing here: `embody runners jobs logs 9004` prints the whole log, which is kept a few minutes after the end)\n";
+  "(the job is over, and its last lines may be missing here: `embody runners jobs logs 9004` prints the whole log, which Embody keeps; if it is not there, read it on GitHub)\n";
 
 test("jobs list shows the jobs the caller may see, newest first, by filter and page", async (t) => {
   const session = await start(undefined, t);
@@ -142,6 +142,34 @@ test("jobs view shows a job with its steps and their durations", async (t) => {
     assert.equal(got.exit, 1);
     assert.equal(got.stderr, `error: NOT_FOUND: get job ${id}: unknown GitHub job\n${jobNext}`);
   }
+});
+
+test("jobs view shows why a job waits, what it cost, the step that failed and its pull request", async (t) => {
+  const session = await start(undefined, t);
+  const jobs = session.fake.github.jobs;
+  jobs.get(9005).view.waiting_reason = { code: "free_minutes_used", message: "the Free plan's 10 hours of runner jobs are used" };
+  jobs.get(9002).view.pull_request = 42;
+  const waiting = await session.run("jobs", "view", "9005");
+  assert.equal(waiting.exit, 0, waiting.stderr);
+  assert.deepEqual(row(waiting.stdout, "waiting"), ["waiting", "the Free plan's 10 hours of runner jobs are used (free_minutes_used)"]);
+  lacks(waiting.stdout, "credits", "failed at", "pull request");
+  const failed = await session.run("jobs", "view", "9002");
+  assert.deepEqual(row(failed.stdout, "failed at"), ["failed at", "step 2 Lint"]);
+  assert.deepEqual(row(failed.stdout, "credits"), ["credits", "0.40 at 0.20 a minute"]);
+  assert.deepEqual(row(failed.stdout, "pull request"), ["pull request", "#42 https://github.com/example-org/example-app/pull/42"]);
+  lacks(failed.stdout, "waiting");
+  const view = JSON.parse((await session.run("jobs", "view", "9005", "--json")).stdout);
+  assert.deepEqual(view.waiting_reason, { code: "free_minutes_used", message: "the Free plan's 10 hours of runner jobs are used" });
+});
+
+test("jobs list has a WAITING column only when a listed job waits for a reason", async (t) => {
+  const session = await start(undefined, t);
+  lacks((await session.run("jobs", "list")).stdout, "WAITING");
+  session.fake.github.jobs.get(9005).view.waiting_reason = { code: "unknown_label", message: "no TestMu Embody machine has the job's label" };
+  const got = await session.run("jobs", "list");
+  assert.deepEqual(row(got.stdout, "ID").slice(0, 3), ["ID", "STATUS", "WAITING"]);
+  assert.deepEqual(row(got.stdout, "9005").slice(0, 3), ["9005", "queued", "unknown_label"]);
+  assert.deepEqual(row(got.stdout, "9004").slice(0, 3), ["9004", "in_progress", "-"]);
 });
 
 test("jobs view never shows the signed link to a job's log", async (t) => {
@@ -294,6 +322,50 @@ test("jobs logs --follow waits out a machine that does not answer, and gives up 
   assert.equal(down.calls("/logs").length, 6);
 });
 
+test("jobs logs --follow of a queued job says why it waits, again when that changes, and gives up at --timeout", async (t) => {
+  const session = await start(undefined, t);
+  Object.assign(session.io, { retryWaitMs: 20, queuedPollMs: 20 });
+  const run = session.spawn("jobs", "logs", "9005", "--follow", "--timeout", "1");
+  await waitFor(() => run.err().includes("queued: waiting for a runner\n"), "the first queued line");
+  session.fake.github.jobs.get(9005).view.waiting_reason = { code: "free_minutes_used", message: "the Free plan's 10 hours of runner jobs are used" };
+  await waitFor(() => run.err().includes("queued: the Free plan's 10 hours of runner jobs are used\n"), "the new reason");
+  const got = await run.done;
+  assert.equal(got.exit, 1);
+  assert.equal(got.stdout, "");
+  assert.equal(
+    got.stderr,
+    "queued: waiting for a runner\nqueued: the Free plan's 10 hours of runner jobs are used\n" +
+      "error: TIMEOUT: job 9005 is still queued after 1s\n" +
+      "next: the Free plan's 10 hours of runner jobs are used: upgrade the plan, and queued jobs start\n",
+  );
+});
+
+test("jobs logs of a job that waits for a reason says what to fix, not to follow it", async (t) => {
+  const session = await start(undefined, t);
+  const fixes = [
+    ["no_plan", "the organization's plan does not include TestMu Embody Runners: choose a plan that does"],
+    ["unknown_label", "the job's runs-on is not a TestMu Embody label: change it to one, such as embody-2vcpu-ubuntu-2604"],
+    ["public_repository_not_allowed",
+      "the repository is public: an organization admin allows public repositories in the Default runner group (GitHub organization settings, Actions, Runner groups)"],
+    ["something_new", "the job waits: a new reason; `embody runners jobs view 9005` shows it"],
+  ];
+  for (const [code, fix] of fixes) {
+    session.fake.github.jobs.get(9005).view.waiting_reason = { code, message: "a new reason" };
+    const got = await session.run("jobs", "logs", "9005");
+    assert.equal(got.exit, 1);
+    assert.equal(got.stderr, `error: CONFLICT: read job output: the job has no output yet\nnext: ${fix}\n`, code);
+  }
+});
+
+test("jobs logs --timeout goes with --follow and is a number of seconds", async (t) => {
+  const session = await start(undefined, t);
+  for (const [args, want] of [[["9005", "--timeout", "5"], "--timeout goes with --follow"], [["9005", "--follow", "--timeout", "-1"], "--timeout is a number of seconds"]]) {
+    const got = await session.run("jobs", "logs", ...args);
+    assert.equal(got.exit, 2);
+    has(got.stderr, want);
+  }
+});
+
 test("jobs logs says why a job has no output here", async (t) => {
   const session = await start(undefined, t);
   const recent = await start(undefined, t);
@@ -308,8 +380,7 @@ test("jobs logs says why a job has no output here", async (t) => {
     { who: session, args: ["9002"],
       want: "error: GONE: read job output: the job is over\nnext: read the job's log on GitHub: https://github.com/example-org/example-app/actions/runs/7001/job/9002\n" },
     { who: recent, args: ["9002", "--follow"],
-      want: "error: GONE: read job output: the job is over\nnext: a finished job's log is kept here a few minutes after its end: retry then, or " +
-        "read the job's log on GitHub: https://github.com/example-org/example-app/actions/runs/7001/job/9002\n" },
+      want: "error: GONE: read job output: the job is over\nnext: read the job's log on GitHub: https://github.com/example-org/example-app/actions/runs/7001/job/9002\n" },
     { who: down, args: ["9004"], want: "error: UNAVAILABLE: read job output: the job's machine did not answer\nnext: retry in a few seconds\n" },
     { who: session, args: ["4242", "--follow"], want: `error: NOT_FOUND: read job output: unknown GitHub job\n${jobNext}` },
   ];
