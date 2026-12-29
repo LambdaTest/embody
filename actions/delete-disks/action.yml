@@ -1,0 +1,32 @@
+name: Delete TestMu Embody disks
+description: >
+  Deletes the saved disks TestMu Embody Runners keep for a repository (Docker layers, BuildKit cache, Git and
+  sticky disks), so the next job starts without them. Disks a running job uses are skipped.
+author: TestMu AI
+branding:
+  icon: trash-2
+  color: orange
+inputs:
+  repository:
+    description: owner/name whose disks to delete
+    default: ${{ github.repository }}
+  kind:
+    description: Only disks of these kinds, comma separated (builder, docker, git, sticky). Empty for all
+    default: ""
+  name:
+    description: Only the disk with this name. Empty for all
+    default: ""
+  dry-run:
+    description: "true lists what would be deleted and deletes nothing"
+    default: "false"
+  api-url:
+    description: The TestMu Embody API
+    default: https://embody-api.lambdatest.com
+outputs:
+  deleted:
+    description: How many disks were deleted
+  skipped:
+    description: How many matching disks were skipped because a running job uses them
+runs:
+  using: node24
+  main: index.mjs
