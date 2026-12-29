@@ -367,10 +367,12 @@ const jobsList = {
       return;
     }
     const now = inv.io.now();
-    const rows = [["ID", "STATUS", "CONCLUSION", "CREATED", "QUEUED", "DURATION", "LABEL", "REPOSITORY", "BRANCH", "WORKFLOW", "NAME"]];
+    // The WAITING column only when a job has a reason, so the usual table stays narrow.
+    const waits = page.jobs.some((job) => job.waiting_reason);
+    const rows = [["ID", "STATUS", ...(waits ? ["WAITING"] : []), "CONCLUSION", "CREATED", "QUEUED", "DURATION", "LABEL", "REPOSITORY", "BRANCH", "WORKFLOW", "NAME"]];
     for (const job of page.jobs) {
-      rows.push([String(job.id), cell(job.status), cell(job.conclusion), stamp(job.created_at), queued(job, now), elapsed(job.started_at, job.completed_at, now),
-        cell(job.label), cell(job.repository), cell(job.branch), cell(job.workflow), cell(job.name)]);
+      rows.push([String(job.id), cell(job.status), ...(waits ? [cell(job.waiting_reason?.code)] : []), cell(job.conclusion), stamp(job.created_at), queued(job, now),
+        elapsed(job.started_at, job.completed_at, now), cell(job.label), cell(job.repository), cell(job.branch), cell(job.workflow), cell(job.name)]);
     }
     inv.out(table(rows));
     if (page.nextBefore) inv.out(`older jobs: --before ${page.nextBefore}\n`);
@@ -395,30 +397,37 @@ const jobsView = {
     const now = inv.io.now();
     const conclusion = job.conclusion ? ` (${job.conclusion})` : "";
     const runner = (job.runner?.name ?? "") + (job.runner?.lease_id ? ` in session ${job.runner.lease_id}` : "");
-    inv.out(
-      table([
-        ["job", `${job.id} ${cell(job.name)}`],
-        ["workflow", cell(job.workflow)],
-        ["repository", cell(job.repository)],
-        ["branch", `${cell(job.branch)} at ${cell(job.commit)}`],
-        ["run", `${job.run?.id ?? 0}, attempt ${job.run?.attempt ?? 0}`],
-        ["status", cell(job.status + conclusion)],
-        ["label", cell(job.label)],
-        ["runner", cell(runner)],
-        ["created", stamp(job.created_at)],
-        ["started", stamp(job.started_at)],
-        ["completed", stamp(job.completed_at)],
-        ["queued for", queued(job, now)],
-        ["ran for", elapsed(job.started_at, job.completed_at, now)],
-        ["on GitHub", cell(job.url)],
-      ]),
+    const rows = [
+      ["job", `${job.id} ${cell(job.name)}`],
+      ["workflow", cell(job.workflow)],
+      ["repository", cell(job.repository)],
+      ["branch", `${cell(job.branch)} at ${cell(job.commit)}`],
+    ];
+    if (job.pull_request) rows.push(["pull request", cell([job.pull_request.number ? `#${job.pull_request.number}` : "", job.pull_request.url].filter(Boolean).join(" "))]);
+    rows.push(["run", `${job.run?.id ?? 0}, attempt ${job.run?.attempt ?? 0}`], ["status", cell(job.status + conclusion)]);
+    const waiting = job.waiting_reason;
+    if (waiting) rows.push(["waiting", waiting.message ? `${cell(waiting.message)} (${cell(waiting.code)})` : cell(waiting.code)]);
+    if (job.failed_step) rows.push(["failed at", cell(`step ${job.failed_step.number} ${job.failed_step.name ?? ""}`)]);
+    rows.push(
+      ["label", cell(job.label)],
+      ["runner", cell(runner)],
+      ["created", stamp(job.created_at)],
+      ["started", stamp(job.started_at)],
+      ["completed", stamp(job.completed_at)],
+      ["queued for", queued(job, now)],
+      ["ran for", elapsed(job.started_at, job.completed_at, now)],
     );
-    if (!job.steps?.length) return;
-    const rows = [["STEP", "STATUS", "CONCLUSION", "DURATION", "NAME"]];
-    for (const step of job.steps) {
-      rows.push([String(step.number), cell(step.status), cell(step.conclusion), step.completed_at ? elapsed(step.started_at, step.completed_at, now) : NO_VALUE, cell(step.name)]);
+    if (typeof job.credits_used === "number") {
+      rows.push(["credits", credits(job.credits_used) + (typeof job.credits_per_min === "number" ? ` at ${credits(job.credits_per_min)} a minute` : "")]);
     }
-    inv.out(`\n${table(rows)}`);
+    rows.push(["on GitHub", cell(job.url)]);
+    inv.out(table(rows));
+    if (!job.steps?.length) return;
+    const steps = [["STEP", "STATUS", "CONCLUSION", "DURATION", "NAME"]];
+    for (const step of job.steps) {
+      steps.push([String(step.number), cell(step.status), cell(step.conclusion), step.completed_at ? elapsed(step.started_at, step.completed_at, now) : NO_VALUE, cell(step.name)]);
+    }
+    inv.out(`\n${table(steps)}`);
     if (job.status === "in_progress") inv.out(stepsNote(id));
   },
 };

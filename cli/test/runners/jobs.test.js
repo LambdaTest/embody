@@ -144,6 +144,34 @@ test("jobs view shows a job with its steps and their durations", async (t) => {
   }
 });
 
+test("jobs view shows why a job waits, what it cost, the step that failed and its pull request", async (t) => {
+  const session = await start(undefined, t);
+  const jobs = session.fake.github.jobs;
+  jobs.get(9005).view.waiting_reason = { code: "free_minutes_used", message: "the Free plan's 10 hours of runner jobs are used" };
+  jobs.get(9002).view.pull_request = { number: 42, url: "https://github.com/example-org/example-app/pull/42" };
+  const waiting = await session.run("jobs", "view", "9005");
+  assert.equal(waiting.exit, 0, waiting.stderr);
+  assert.deepEqual(row(waiting.stdout, "waiting"), ["waiting", "the Free plan's 10 hours of runner jobs are used (free_minutes_used)"]);
+  lacks(waiting.stdout, "credits", "failed at", "pull request");
+  const failed = await session.run("jobs", "view", "9002");
+  assert.deepEqual(row(failed.stdout, "failed at"), ["failed at", "step 2 Lint"]);
+  assert.deepEqual(row(failed.stdout, "credits"), ["credits", "0.40 at 0.20 a minute"]);
+  assert.deepEqual(row(failed.stdout, "pull request"), ["pull request", "#42 https://github.com/example-org/example-app/pull/42"]);
+  lacks(failed.stdout, "waiting");
+  const view = JSON.parse((await session.run("jobs", "view", "9005", "--json")).stdout);
+  assert.deepEqual(view.waiting_reason, { code: "free_minutes_used", message: "the Free plan's 10 hours of runner jobs are used" });
+});
+
+test("jobs list has a WAITING column only when a listed job waits for a reason", async (t) => {
+  const session = await start(undefined, t);
+  lacks((await session.run("jobs", "list")).stdout, "WAITING");
+  session.fake.github.jobs.get(9005).view.waiting_reason = { code: "unknown_label", message: "no TestMu Embody machine has the job's label" };
+  const got = await session.run("jobs", "list");
+  assert.deepEqual(row(got.stdout, "ID").slice(0, 3), ["ID", "STATUS", "WAITING"]);
+  assert.deepEqual(row(got.stdout, "9005").slice(0, 3), ["9005", "queued", "unknown_label"]);
+  assert.deepEqual(row(got.stdout, "9004").slice(0, 3), ["9004", "in_progress", "-"]);
+});
+
 test("jobs view never shows the signed link to a job's log", async (t) => {
   const session = await start({ github: { logLinks: true } }, t);
   const view = await session.run("jobs", "view", "9003", "--json");
