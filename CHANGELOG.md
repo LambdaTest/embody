@@ -4,6 +4,8 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 ## Unreleased
 
+- TestMu Embody Runners from the command line: `npx @testmuai/embody runners` lists GitHub Actions jobs, their steps, logs (`--follow` for a running job), CPU and memory, runner sessions and usage, with `--json` everywhere; it only reads. `setup` and `mcp` are unchanged, but the package now needs Node.js 22.18 or later (`runners` says so on older Node). Install the TestMu AI Cloud GitHub App and use `runs-on: embody-…`; the [embody-runners skill](docs/embody-runners/SKILL.md) covers it for agents.
+
 - Use cases lead with cloud Chrome for web-only work: Chrome on Linux or macOS, through `browser_endpoint` or straight from a script, on every plan; a Chrome-on-macOS prompt and a Chrome-then-Safari prompt; live watching on the dashboard (a video still needs a lease).
 
 - The free trial includes the free-tier real iPhones and Android phones (other models answer `NOT_IN_PLAN`); AGENTS.md, the trial guide, the README and the `embody` skill (1.5.1) now say so.

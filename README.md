@@ -105,6 +105,35 @@ lease_release {lease_id}          → the machine is wiped
 
 Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on macOS, `app_upload` / `app_control` for builds, `device_logs` for logcat and the iOS syslog, `record` for screen recordings, `lease_metrics`, `report_issue` for a pre-filled bug report or feature request here, and `guide {topic}` for how-to from the server itself. Leases use TestMu AI credits per minute; see [Credits](docs/guide/credits.md).
 
+## TestMu Embody Runners (GitHub Actions)
+
+TestMu Embody Runners runs your GitHub Actions jobs on TestMu Embody machines. Install the TestMu AI Cloud GitHub App on your GitHub organization, then give a job a TestMu Embody label:
+
+```yaml
+jobs:
+  test:
+    runs-on: embody-2vcpu-ubuntu-2404
+```
+
+`npx @testmuai/embody runners` is the command line for them (Node.js 22.18 or later). It only reads.
+
+```bash
+npx @testmuai/embody runners setup     # signed in? set up? the runs-on line to use
+```
+
+| Command | What it shows |
+|---|---|
+| `embody runners auth login --username NAME --access-key-stdin < FILE` | Checks your username and access key and saves them (`~/.config/embody/config.json`, mode 0600). `auth status`, `auth logout` |
+| `embody runners setup` | Whether TestMu Embody Runners is set up for your organization, and what to do next |
+| `embody runners usage` | Credits left and used today, leases against the plan's limit |
+| `embody runners list`, `embody runners get ID` | Runner sessions, newest first, and one session |
+| `embody runners jobs list` | GitHub jobs, newest first: `--repo`, `--status`, `--conclusion`, `--run`, `--lease`, `--limit`, `--before` |
+| `embody runners jobs view JOB_ID` | A job with its run, runner and steps |
+| `embody runners jobs logs JOB_ID [--follow]` | A finished job's log, or a running job's output as it comes |
+| `embody runners jobs metrics JOB_ID` | How much CPU, memory, disk and network the job used |
+
+Every command takes `--json` and `--api-url`. In CI, skip `auth login` and set `LT_USERNAME` and `LT_ACCESS_KEY` (or `EMBODY_TOKEN`); the environment wins over the saved sign-in. The access key is read from standard input only, never from an argument. Exit codes: 0 done, 1 failed, 2 usage, 3 not signed in. `embody runners --help` lists everything.
+
 ## Documentation
 
 | | |

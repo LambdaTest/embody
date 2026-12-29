@@ -42,8 +42,20 @@ Options: `--client=claude,cursor,vscode,codex,gemini` (only these), `--no-skills
 { "mcpServers": { "embody": { "command": "npx", "args": ["-y", "@testmuai/embody", "mcp"] } } }
 ```
 
+## embody runners
+
+`embody runners` is the command line for TestMu Embody Runners (GitHub Actions jobs with `runs-on: embody-…`): sign-in, setup check, usage, runner sessions, and jobs with their logs and metrics. `setup` and `mcp` never load it.
+
+```bash
+npx @testmuai/embody runners setup        # signed in? set up? the runs-on line to use
+npx @testmuai/embody runners jobs list    # GitHub jobs, newest first
+npx @testmuai/embody runners --help       # every command
+```
+
+It signs in with `LT_USERNAME` and `LT_ACCESS_KEY` (or `EMBODY_TOKEN`), or with `embody runners auth login --username NAME --access-key-stdin < FILE`, which checks the key and saves it in `~/.config/embody/config.json` (mode 0600). It only reads, and follows no redirect, so your key reaches `https://embody-api.lambdatest.com` (or `EMBODY_API_URL`) only.
+
 ## Releases
 
 Every push to `main` that changes `cli/` or the bundled skills (`.agents/skills`) publishes the next patch version to npm with provenance and tags it `cli-v<version>` ([release workflow](../.github/workflows/release-cli.yml)). For a minor or major release, raise `version` in `cli/package.json`, or run the workflow by hand with a bump or an exact version. The skills' guide references are synced from the MCP server after each prod release, so they ship here too.
 
-Requires Node.js 18 or higher. License: Apache-2.0.
+Requires Node.js 22.18 or higher. License: Apache-2.0.

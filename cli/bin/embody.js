@@ -9,6 +9,7 @@ Commands:
   setup       (default) add the TestMu Embody MCP server to your AI clients and install the skills
   uninstall   remove what setup added
   mcp         run a local stdio MCP server that forwards to TestMu Embody (free trial, or LT_USERNAME / LT_ACCESS_KEY)
+  runners     GitHub Actions runners (TestMu Embody Runners): jobs, logs, metrics, usage; "runners --help" lists its commands
 
 Options:
   --client=claude,cursor,vscode,codex,gemini   only these clients (default: every one found)
@@ -18,6 +19,24 @@ Options:
   --force        replace an embody entry or skill folder that setup did not create`;
 
 const args = process.argv.slice(2);
+
+// "embody runners …" (TestMu Embody Runners, GitHub Actions) loads the SDK only here, so setup and mcp never touch it.
+if (args[0] === "runners") {
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major < 22 || (major === 22 && minor < 18)) {
+    console.error(`error: FAILED: embody runners needs Node.js 22.18 or later, and this is ${process.versions.node}\nnext: install a newer Node.js, then run it again`);
+    process.exit(1);
+  }
+  process.stdout.on("error", (error) => {
+    if (error.code === "EPIPE") process.exit(0);
+    throw error;
+  });
+  const { run } = await import("../lib/runners/cli.js");
+  const code = await run(args.slice(1), { stdin: process.stdin, stdout: process.stdout, stderr: process.stderr, env: process.env });
+  // Exit only once stdout has taken everything written, so a slow pipe keeps the whole output.
+  await new Promise((done) => process.stdout.write("", done));
+  process.exit(code);
+}
 const flag = (name) => args.includes(`--${name}`);
 const option = (name) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const command = args.find((a) => !a.startsWith("-")) ?? (flag("help") || args.includes("-h") ? "help" : "setup");
