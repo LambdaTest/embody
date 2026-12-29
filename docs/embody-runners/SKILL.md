@@ -10,7 +10,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "0.3.1"
+  version: "0.3.2"
   updated: "2026-12-29"
 ---
 
