@@ -33,6 +33,10 @@ browser = (source / "embody-browser/SKILL.md").read_text(encoding="utf-8")
 if connect_example(guide) != connect_example(browser):
     errors.append("Playwright connect examples differ in SKILL.md and .agents/skills/embody-browser/SKILL.md")
 
+workflow = (root / "examples/github-actions/embody-check.yml").read_text(encoding="utf-8")
+if f"```yaml\n{workflow}```" not in (root / "README.md").read_text(encoding="utf-8"):
+    errors.append("The workflow in README.md differs from examples/github-actions/embody-check.yml")
+
 canonical = files(source)
 if not canonical:
     raise SystemExit("Missing source skills")
