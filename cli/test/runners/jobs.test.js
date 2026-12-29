@@ -82,7 +82,7 @@ test("jobs list of no job at all, when the API does not say the org is not set u
   session.fake.inject({ path: "/v1/github/jobs", status: 200, body: { jobs: [] }, times: 3 });
   const got = await session.run("jobs", "list");
   assert.equal(got.exit, 0, got.stderr);
-  assert.equal(got.stdout, "no job has run on TestMu Embody yet: run a workflow job with\n  runs-on: embody-2vcpu-ubuntu-2404\n");
+  assert.equal(got.stdout, "no job has run on TestMu Embody yet: run a workflow job with\n  runs-on: embody-2vcpu-ubuntu-2604\n");
   assert.deepEqual(JSON.parse((await session.run("jobs", "list", "--json")).stdout), { jobs: [] });
   assert.equal((await session.run("jobs", "list", "--repo", "acme/shop")).stdout, "no jobs match\n");
 });

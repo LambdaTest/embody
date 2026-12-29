@@ -184,14 +184,14 @@ test("setup of an org that has not set TestMu Embody Runners up says how, with t
     "signed in as bob at ",
     "credits available 0.00\n",
     "TestMu Embody Runners is not set up for this organization yet:\n  1. Install the TestMu AI Cloud GitHub App on your GitHub organization.\n",
-    "       runs-on: embody-2vcpu-ubuntu-2404\n",
+    "       runs-on: embody-2vcpu-ubuntu-2604\n",
     "  3. Once the workflow runs, `embody runners jobs list` shows the job.\n",
     "next: install the TestMu AI Cloud GitHub App on your GitHub organization if you haven't yet, then run a job with runs-on: embody-…; its jobs are listed here once they run (an installation is seen at its first job)\n",
   );
   const view = JSON.parse((await session.run("setup", "--json")).stdout);
   assert.equal(view.set_up, false);
   assert.equal(view.code, "RUNNERS_NOT_SET_UP");
-  assert.equal(view.runs_on, "embody-2vcpu-ubuntu-2404");
+  assert.equal(view.runs_on, "embody-2vcpu-ubuntu-2604");
   assert.match(view.next_step, /TestMu AI Cloud GitHub App/);
   assert.equal(session.calls("/v1/leases").length, 0);
 });
@@ -205,14 +205,14 @@ test("setup without jobs or runner sessions, when the API does not say the org i
   has(
     got.stdout,
     "No job has run on TestMu Embody yet:\n  1. If the TestMu AI Cloud GitHub App is not on your GitHub organization yet, install it.\n",
-    "       runs-on: embody-2vcpu-ubuntu-2404\n",
-    "next: no job has run on TestMu Embody yet: run a workflow job with runs-on: embody-2vcpu-ubuntu-2404, then `embody runners jobs list` shows it\n",
+    "       runs-on: embody-2vcpu-ubuntu-2604\n",
+    "next: no job has run on TestMu Embody yet: run a workflow job with runs-on: embody-2vcpu-ubuntu-2604, then `embody runners jobs list` shows it\n",
   );
   lacks(got.stdout, "not set up", "Install the TestMu AI Cloud GitHub App");
   const view = JSON.parse((await session.run("setup", "--json")).stdout);
   assert.equal(view.set_up, false);
   assert.equal(view.code, undefined);
-  assert.equal(view.runs_on, "embody-2vcpu-ubuntu-2404");
+  assert.equal(view.runs_on, "embody-2vcpu-ubuntu-2604");
   assert.match(view.next_step, /^no job has run on TestMu Embody yet/);
 });
 
@@ -228,4 +228,30 @@ test("setup needs a sign-in and an API that serves GitHub jobs, and writes nothi
   assert.equal(none.exit, 1);
   assert.equal(none.stderr, "error: NOT_FOUND: list jobs: 404 page not found\nnext: the TestMu Embody API at this URL does not serve GitHub jobs; `embody runners list` works without them\n");
   for (const home of [session.home, plain.home]) assert.deepEqual(readdirSync(home), []);
+});
+
+test("setup takes the runs-on line and the labels from the API, in its environment's spelling", async (t) => {
+  const session = await start(undefined, t);
+  Object.assign(session.env, { LT_USERNAME: "bob", LT_ACCESS_KEY: "fake-access-key-bob" });
+  const labels = {
+    machines: [
+      { label: "stage-embody-2vcpu-ubuntu-2404", os: "ubuntu", version: "24.04", arch: "x64", vcpus: 2, available: true },
+      { label: "stage-embody-8vcpu-ubuntu-2404", os: "ubuntu", version: "24.04", arch: "x64", vcpus: 8, available: true },
+      { label: "stage-embody-2vcpu-ubuntu-2604", os: "ubuntu", version: "26.04", arch: "x64", vcpus: 2, available: true },
+      { label: "stage-embody-2vcpu-ubuntu-2404-arm", os: "ubuntu", version: "24.04", arch: "arm64", vcpus: 2, available: false },
+      { label: "stage-embody-macos-latest", os: "macos", version: "26", arch: "arm64", available: true },
+    ],
+    from_github: [{ from: "ubuntu-latest", to: "stage-embody-2vcpu-ubuntu-2604", note: "Ubuntu 26.04, as GitHub's ubuntu-latest." }],
+    not_served: [{ match: "*", reason: "Embody has no machine for this label." }],
+  };
+  session.fake.inject({ path: "/v1/github/labels", status: 200, body: labels, times: 2 });
+  const got = await session.run("setup");
+  assert.equal(got.exit, 0, got.stderr);
+  has(
+    got.stdout,
+    "       runs-on: stage-embody-2vcpu-ubuntu-2604\n",
+    "     Labels: Linux: stage-embody-2vcpu-ubuntu-2404, stage-embody-2vcpu-ubuntu-2604 (also 8 vcpu), macOS: stage-embody-macos-latest\n",
+  );
+  lacks(got.stdout, "-arm");
+  assert.equal(JSON.parse((await session.run("setup", "--json")).stdout).runs_on, "stage-embody-2vcpu-ubuntu-2604");
 });

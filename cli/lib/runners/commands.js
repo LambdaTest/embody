@@ -13,8 +13,10 @@ const JOB_CONCLUSIONS = ["success", "failure", "neutral", "cancelled", "skipped"
 // A runner session's state in the words --state takes, and the API's list statuses for each. A session whose job
 // finished ends as stopped.
 const RUNNER_STATES = { queued: ["queued"], running: ["running"], ended: ["completed", "idle_timeout", "stopped", "error"] };
-export const RUNS_ON = "embody-2vcpu-ubuntu-2404";
-const LABELS = "Linux x64: embody-2vcpu-ubuntu-2404 (also 4, 8, 16 or 32 vcpu), Arm: embody-2vcpu-ubuntu-2404-arm, macOS: embody-macos-latest";
+// The runs-on line and labels to show when the API does not answer GET /v1/github/labels (an older build).
+export const RUNS_ON = "embody-2vcpu-ubuntu-2604";
+const LABELS = "Linux x64: embody-2vcpu-ubuntu-2604, embody-2vcpu-ubuntu-2404 (also 4, 8, 16 or 32 vcpu), macOS: embody-macos-latest";
+const LABELS_TIMEOUT_MS = 5000;
 // The lease fields a runner session shows: never its token or its toolbox.
 const RUNNER_FIELDS = ["id", "name", "state", "result", "template", "os_version", "region", "user_id", "created_at", "ready_at", "released_at", "release_reason",
   "waiting_reason", "failure_reason", "end_remark", "credits_used", "credits_per_min"];
@@ -26,6 +28,33 @@ const logsCutShort = (id) =>
 const stepsNote = (id) => `These are the steps as the job started: \`${NAME} jobs logs ${id} --follow\` shows the step it is on.\n`;
 // The API counts runner jobs against a limit of their own, which it does not show.
 const runnersNote = `GitHub runner jobs spend these credits, but are not among these leases: \`${NAME} list --state running\` lists them.\n`;
+
+// What ubuntu-latest moves to and the labels that run, in the API's environment's spelling (stage-embody-… on stage),
+// from the one mapping the API serves; the constants above when it does not answer.
+async function runnerLabels(client) {
+  const { transport } = client;
+  try {
+    const response = await transport.request({
+      method: "GET",
+      url: `${transport.options.baseUrl}/v1/github/labels`,
+      context: "read the runner labels",
+      idempotent: true,
+      signal: AbortSignal.timeout(LABELS_TIMEOUT_MS),
+    });
+    const { machines, from_github: moves } = await response.json();
+    const runsOn = moves?.find((move) => move.from === "ubuntu-latest")?.to;
+    const running = (machines ?? []).filter((machine) => machine.available);
+    if (!runsOn || running.length === 0) return { runsOn: RUNS_ON, labels: LABELS };
+    const linux = running.filter((machine) => machine.os === "ubuntu" && machine.vcpus === 2).map((machine) => machine.label);
+    const mac = running.filter((machine) => machine.os === "macos" && !machine.vcpus).map((machine) => machine.label);
+    const sizes = [...new Set(running.filter((machine) => machine.os === "ubuntu" && machine.vcpus !== 2).map((machine) => machine.vcpus))].sort((a, b) => a - b);
+    const parts = [`Linux: ${linux.join(", ")}${sizes.length ? ` (also ${sizes.join(", ")} vcpu)` : ""}`];
+    if (mac.length) parts.push(`macOS: ${mac.join(", ")}`);
+    return { runsOn, labels: parts.join(", ") };
+  } catch {
+    return { runsOn: RUNS_ON, labels: LABELS };
+  }
+}
 
 function settingsOf(inv) {
   return config.resolve(inv.io.env, inv.apiUrl);
@@ -165,10 +194,11 @@ const setup = {
     const setUp = !notSetUp && runners > 0;
     const nextStep = page.nextStep || (notSetUp ? hints.notSetUp : hints.noJobYet);
     const who = settings.username || `the token in ${config.ENV_TOKEN}`;
+    const labels = setUp ? undefined : await runnerLabels(client);
     if (inv.json) {
       const view = { username: settings.username || undefined, api_url: settings.apiUrl, source: settings.source, credits_available: used.credits.available, set_up: setUp };
       if (setUp && page.jobs[0]) view.latest_job = jobView(page.jobs[0]);
-      if (!setUp) Object.assign(view, { code: page.code || undefined, next_step: nextStep, runs_on: RUNS_ON });
+      if (!setUp) Object.assign(view, { code: page.code || undefined, next_step: nextStep, runs_on: labels.runsOn });
       return inv.out(json(view));
     }
     inv.out(`signed in as ${who} at ${settings.apiUrl} (credentials from ${settings.source === config.SOURCE_FILE ? settings.path : settings.source})\n`);
@@ -185,8 +215,8 @@ const setup = {
         ? "TestMu Embody Runners is not set up for this organization yet:\n  1. Install the TestMu AI Cloud GitHub App on your GitHub organization.\n"
         : "No job has run on TestMu Embody yet:\n  1. If the TestMu AI Cloud GitHub App is not on your GitHub organization yet, install it.\n") +
         "  2. In a GitHub Actions workflow, run a job on TestMu Embody:\n" +
-        `       runs-on: ${RUNS_ON}\n` +
-        `     Labels: ${LABELS}\n` +
+        `       runs-on: ${labels.runsOn}\n` +
+        `     Labels: ${labels.labels}\n` +
         `  3. Once the workflow runs, \`${NAME} jobs list\` shows the job.\n` +
         `next: ${terminalText(nextStep)}\n`,
     );
@@ -332,7 +362,7 @@ const jobsList = {
     }
     if (page.jobs.length === 0) {
       const filtered = flags.repo || flags.status || flags.conclusion || flags.run || flags.lease || flags.before;
-      inv.out(filtered || page.code ? "no jobs match\n" : `no job has run on TestMu Embody yet: run a workflow job with\n  runs-on: ${RUNS_ON}\n`);
+      inv.out(filtered || page.code ? "no jobs match\n" : `no job has run on TestMu Embody yet: run a workflow job with\n  runs-on: ${(await runnerLabels(client)).runsOn}\n`);
       if (page.nextStep) inv.out(`next: ${terminalText(page.nextStep)}\n`);
       return;
     }

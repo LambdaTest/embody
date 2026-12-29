@@ -16,7 +16,7 @@ export const hints = {
   redirect: "the API URL redirects, and the CLI does not follow a redirect with your credentials: set the URL it leads to",
   notSetUp:
     "install the TestMu AI Cloud GitHub App on your GitHub organization if you haven't yet, then run a job with runs-on: embody-…; its jobs are listed here once they run (an installation is seen at its first job)",
-  noJobYet: "no job has run on TestMu Embody yet: run a workflow job with runs-on: embody-2vcpu-ubuntu-2404, then `embody runners jobs list` shows it",
+  noJobYet: "no job has run on TestMu Embody yet: run a workflow job with runs-on: embody-2vcpu-ubuntu-2604, then `embody runners jobs list` shows it",
 };
 
 export class RunnerError extends Error {
