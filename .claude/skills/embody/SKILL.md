@@ -10,7 +10,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "1.5.2"
+  version: "1.5.3"
   updated: "2026-12-29"
 ---
 
@@ -18,7 +18,7 @@ metadata:
 
 TestMu Embody gives you a machine of your own for as long as the work needs it. You see the screen, tap, type and click like a person, run commands, install builds and read the device's logs. When you release it, it is cleaned for the next user.
 
-GitHub Actions jobs on TestMu Embody (`runs-on: embody-…`, TestMu Embody Runners) are not leases: use [the embody-runners skill](https://raw.githubusercontent.com/LambdaTest/embody/main/docs/embody-runners/SKILL.md) for them, and never drive or release a runner session (`lse-github-runner-…`).
+GitHub Actions jobs on TestMu Embody (`runs-on: embody-…`, TestMu Embody Runners) are not leases: use [the embody-runners skill](https://raw.githubusercontent.com/LambdaTest/embody/main/docs/embody-runners/SKILL.md) for them, and never drive or release a runner session (`lse-github-runner-…`). On the Free plan, Runners run 1 job at a time, 30 minutes a job and 10 hours in all, with no sticky disks or saved Docker layer cache and at most 1 GiB of Actions cache.
 
 - **Server URL:** `https://embody-mcp.lambdatest.com/mcp`
 - **Config name:** `embody` (the name you give the server in your client)
