@@ -3,14 +3,14 @@ name: embody-runners
 description: >
   Use embody runners for TestMu Embody Runners, the GitHub Actions runners that run a
   workflow job on TestMu Embody (runs-on: embody-…). Choose it to set TestMu Embody Runners up,
-  to move a workflow job off GitHub's or Blacksmith's runners, to find a GitHub Actions job or
+  to move a workflow job off GitHub's hosted runners, to find a GitHub Actions job or
   its runner session, read a CI job's steps, logs or CPU, memory and network use, or check the
   credits CI jobs spend. Not for leasing a machine or a browser for an AI agent: that is the
   embody skill.
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "0.3.0"
+  version: "0.3.1"
   updated: "2026-12-29"
 ---
 
@@ -55,7 +55,6 @@ Each answer in `moves` has `to` (the job moves; show its `note`, and with `cauti
 | `macos-26` | `embody-macos-tahoe` | No Homebrew or sudo yet |
 | `macos-15` | `embody-macos-sequoia` | Xcode 16.3 only. No Homebrew or sudo yet |
 | `ubuntu-24.04-arm`, `ubuntu-26.04-arm` | `embody-2vcpu-ubuntu-2404-arm`, `embody-2vcpu-ubuntu-2604-arm` | Same Ubuntu version, arm64 |
-| `blacksmith-<N>vcpu-ubuntu-<2404\|2604>[-arm]` | `embody-<N>vcpu-ubuntu-<2404\|2604>[-arm]` | Same Ubuntu version, vCPUs and architecture |
 | `windows-*`, `self-hosted`, other Ubuntu or macOS versions | stays | No TestMu Embody machine |
 | `${{ … }}` (an expression) | stays | Change the values it is chosen from by hand |
 
