@@ -8,7 +8,7 @@ Links below are full URLs, so they work when you read this file from GitHub.
 
 When someone asks you to set up or try TestMu Embody, or to start a machine or browser, do all five steps, even if they asked only for setup:
 
-0. **GitHub Actions runners?** Only if they asked about CI jobs on TestMu Embody (TestMu Embody Runners, `runs-on: embody-…`): stop here and follow [the embody-runners skill](https://raw.githubusercontent.com/LambdaTest/embody/main/docs/embody-runners/SKILL.md) and run `npx @testmuai/embody runners setup`; it never changes an AI client's configuration. Otherwise go on without asking.
+0. **GitHub Actions runners?** Only if they asked about CI jobs on TestMu Embody (TestMu Embody Runners, `runs-on: embody-…`) or moving a workflow off GitHub's runners: stop here and follow [the embody-runners skill](https://raw.githubusercontent.com/LambdaTest/embody/main/docs/embody-runners/SKILL.md) and run `npx @testmuai/embody runners setup`; it never changes an AI client's configuration. Otherwise go on without asking.
 1. **Connected already?** If you have the TestMu Embody tools (`lease_create`, `browser_endpoint`), go to step 4.
 2. **Account keys set?** If `LT_USERNAME` and `LT_ACCESS_KEY` are in the environment, use them: [Connect](#connect).
 3. **Otherwise, a free trial.** Ask one yes/no question: "Shall I start a free TestMu Embody trial (no sign-up, 60 minutes, 100 credits)? If you have an account, say so instead."
