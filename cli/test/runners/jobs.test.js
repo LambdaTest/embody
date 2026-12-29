@@ -148,7 +148,7 @@ test("jobs view shows why a job waits, what it cost, the step that failed and it
   const session = await start(undefined, t);
   const jobs = session.fake.github.jobs;
   jobs.get(9005).view.waiting_reason = { code: "free_minutes_used", message: "the Free plan's 10 hours of runner jobs are used" };
-  jobs.get(9002).view.pull_request = { number: 42, url: "https://github.com/example-org/example-app/pull/42" };
+  jobs.get(9002).view.pull_request = 42;
   const waiting = await session.run("jobs", "view", "9005");
   assert.equal(waiting.exit, 0, waiting.stderr);
   assert.deepEqual(row(waiting.stdout, "waiting"), ["waiting", "the Free plan's 10 hours of runner jobs are used (free_minutes_used)"]);

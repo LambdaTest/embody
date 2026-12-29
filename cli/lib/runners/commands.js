@@ -430,7 +430,8 @@ const jobsView = {
       ["repository", cell(job.repository)],
       ["branch", `${cell(job.branch)} at ${cell(job.commit)}`],
     ];
-    if (job.pull_request) rows.push(["pull request", cell([job.pull_request.number ? `#${job.pull_request.number}` : "", job.pull_request.url].filter(Boolean).join(" "))]);
+    // The API sends the pull request's number; its link is the repository's.
+    if (job.pull_request) rows.push(["pull request", cell(`#${job.pull_request}${job.repository ? ` https://github.com/${job.repository}/pull/${job.pull_request}` : ""}`)]);
     rows.push(["run", `${job.run?.id ?? 0}, attempt ${job.run?.attempt ?? 0}`], ["status", cell(job.status + conclusion)]);
     const waiting = job.waiting_reason;
     if (waiting) rows.push(["waiting", waiting.message ? `${cell(waiting.message)} (${cell(waiting.code)})` : cell(waiting.code)]);
