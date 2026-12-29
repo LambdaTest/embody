@@ -107,13 +107,31 @@ Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on mac
 
 ## TestMu Embody Runners (GitHub Actions)
 
-TestMu Embody Runners runs your GitHub Actions jobs on TestMu Embody machines. Install the TestMu AI Cloud GitHub App on your GitHub organization, then give a job a TestMu Embody label:
+TestMu Embody Runners runs your GitHub Actions jobs on TestMu Embody machines. Install the TestMu AI Cloud GitHub App on your GitHub organization, then change a job's `runs-on` to a TestMu Embody label.
+
+To try it, save [this example](examples/github-actions/embody-check.yml) as `.github/workflows/embody-check.yml` in a repository the app can use, and push it:
 
 ```yaml
+name: Embody check
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions: {}
+
 jobs:
-  test:
+  hello:
     runs-on: embody-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    steps:
+      - name: Show the machine
+        run: |
+          echo "Hello from TestMu Embody" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Runner: $RUNNER_NAME ($(uname -m), $(nproc) vCPUs)" | tee -a "$GITHUB_STEP_SUMMARY"
 ```
+
+The run gets a green **hello** check on GitHub, and its summary shows the runner name and size. The Free plan includes this machine.
 
 `npx @testmuai/embody runners` is the command line for them (Node.js 22.18 or later). It only reads.
 
