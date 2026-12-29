@@ -152,6 +152,14 @@ npx @testmuai/embody runners setup     # signed in? set up? the runs-on line to 
 
 Every command takes `--json` and `--api-url`. In CI, skip `auth login` and set `LT_USERNAME` and `LT_ACCESS_KEY` (or `EMBODY_TOKEN`); the environment wins over the saved sign-in. The access key is read from standard input only, never from an argument. Exit codes: 0 done, 1 failed, 2 usage, 3 not signed in. `embody runners --help` lists everything.
 
+From TypeScript, use the [SDK](sdk/README.md). [This example](examples/sdk-runners/runner-report.ts) reports a repository's latest job: steps, log, peak CPU and memory, and credits. The demo uses made-up jobs, so it needs no account (Node.js 22.18 or later):
+
+```bash
+cd examples/sdk-runners && npm install
+npm run demo                       # made-up jobs
+node runner-report.ts OWNER/REPO   # yours, with LT_USERNAME and LT_ACCESS_KEY set
+```
+
 ## Documentation
 
 | | |

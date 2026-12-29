@@ -4,6 +4,8 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 ## Unreleased
 
+- `@testmuai/embody-sdk` 0.1.1 reads GitHub Actions jobs, logs, runner sessions and usage. [examples/sdk-runners](examples/sdk-runners/runner-report.ts) is a typed example that runs on the published package, with a demo that needs no account.
+
 - A ready-to-run GitHub Actions workflow for TestMu Embody Runners, in [examples/github-actions](examples/github-actions/embody-check.yml) and the README.
 
 - TestMu Embody Runners from the command line: `npx @testmuai/embody runners` lists GitHub Actions jobs, their steps, logs (`--follow` for a running job), CPU and memory, runner sessions and usage, with `--json` everywhere; it only reads. `setup` and `mcp` are unchanged, but the package now needs Node.js 22.18 or later (`runners` says so on older Node). Install the TestMu AI Cloud GitHub App and use `runs-on: embody-…`; the [embody-runners skill](docs/embody-runners/SKILL.md) covers it for agents.
