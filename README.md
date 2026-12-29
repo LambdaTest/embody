@@ -3,6 +3,8 @@
 ![TestMu Embody: real machines for AI agents. Lease an iPhone, Android, Mac, Linux machine or browser through one MCP server. Wiped after every lease.](docs/images/embody-banner.png)
 
 [![LambdaTest/embody MCP server](https://glama.ai/mcp/servers/LambdaTest/embody/badges/score.svg)](https://glama.ai/mcp/servers/LambdaTest/embody)
+[![@testmuai/embody on npm](https://img.shields.io/npm/v/@testmuai/embody?label=%40testmuai%2Fembody)](https://www.npmjs.com/package/@testmuai/embody)
+[![@testmuai/embody-sdk on npm](https://img.shields.io/npm/v/@testmuai/embody-sdk?label=%40testmuai%2Fembody-sdk)](https://www.npmjs.com/package/@testmuai/embody-sdk)
 
 **Give your AI agent its own machine or browser: a real iPhone, a real Android phone, an Android emulator, the iOS Simulator on a macOS VM, a Linux desktop, or a cloud Chrome browser. The agent sees the screen, taps, types, clicks, runs commands, installs builds and reads device logs, like a person would, then releases the machine or closes the browser, and it is wiped for the next user.**
 
@@ -19,6 +21,8 @@ For web-only work, the [browser skill](.agents/skills/embody-browser/SKILL.md) c
 | npm | [`@testmuai/embody`](https://www.npmjs.com/package/@testmuai/embody): `npx @testmuai/embody` adds the MCP server to your AI clients and installs the skills |
 | SDK | [`@testmuai/embody-sdk`](https://www.npmjs.com/package/@testmuai/embody-sdk): lease and drive machines from your own code or CI (TypeScript, [`sdk/`](sdk/README.md)) |
 | Skills | `embody` (machines) and `embody-browser` (cloud Chrome): `npx @testmuai/embody --no-mcp`, or `npx skills add LambdaTest/embody` ([more ways](#install-the-skills)) |
+| Runners | GitHub Actions jobs on TestMu Embody: [set up and run a sample workflow](#testmu-embody-runners-github-actions) |
+| Releases | [Changelog](CHANGELOG.md) and [version tags](https://github.com/LambdaTest/embody/tags) |
 | Marketplace | [TestMu Embody on the TestMu AI marketplace](https://www.testmuai.com/marketplace/embody/) |
 | MCP Registry | `com.testmuai/embody`, hosted at `https://embody-mcp.lambdatest.com/mcp` |
 
@@ -107,9 +111,15 @@ Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on mac
 
 ## TestMu Embody Runners (GitHub Actions)
 
-TestMu Embody Runners runs your GitHub Actions jobs on TestMu Embody machines. Install the TestMu AI Cloud GitHub App on your GitHub organization, then change a job's `runs-on` to a TestMu Embody label.
+TestMu Embody Runners runs your GitHub Actions jobs on TestMu Embody machines. GitHub still handles triggers, pull requests and checks.
 
-To try it, save [this example](examples/github-actions/embody-check.yml) as `.github/workflows/embody-check.yml` in a repository the app can use, and push it:
+### Set up runners
+
+You need a GitHub organization and a TestMu AI account. The Free plan works.
+
+1. Open **Runners** in the [TestMu Embody dashboard](https://embody.lambdatest.com) and connect GitHub.
+2. Install the [TestMu AI Cloud GitHub App](https://github.com/apps/testmu-ai-cloud) on your organization and choose the repositories it can use. An organization owner has to approve it.
+3. Save [this example](examples/github-actions/embody-check.yml) as `.github/workflows/embody-check.yml` in one of those repositories, and push it:
 
 ```yaml
 name: Embody check
@@ -132,6 +142,20 @@ jobs:
 ```
 
 The run gets a green **hello** check on GitHub, and its summary shows the runner name and size. The Free plan includes this machine.
+
+To move a job you already have, change its `runs-on` to a TestMu Embody label. The dashboard can open a pull request with that change. To undo it, put the old `runs-on` back.
+
+### Runner limits
+
+- **Free plan:** `embody-2vcpu-ubuntu-2404` only, one job at a time, 30 minutes a job and 600 minutes in total.
+- **Paid plans:** larger Linux machines, Arm and macOS. The API lists [every label](https://embody-api.lambdatest.com/v1/github/labels).
+- **macOS:** no Homebrew or `sudo` yet.
+- **Not offered:** Windows, and runners for personal GitHub accounts.
+- Jobs use TestMu AI credits. When credits run out, running jobs stop and new ones wait.
+
+See the [Runners documentation](https://www.testmuai.com/support/docs/embody-runners/) and [plans and prices](https://www.testmuai.com/embody/github-actions-runners/#pricing).
+
+### Runners from the command line
 
 `npx @testmuai/embody runners` is the command line for them (Node.js 22.18 or later). It only reads.
 

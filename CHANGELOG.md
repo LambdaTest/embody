@@ -4,6 +4,8 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 ## Unreleased
 
+- The README covers TestMu Embody Runners from setup to a first job: the TestMu AI Cloud GitHub App, a sample workflow, how to move a job and undo it, and the Free plan's limits. It also shows the current npm versions.
+
 - `@testmuai/embody-sdk` 0.1.1 reads GitHub Actions jobs, logs, runner sessions and usage. [examples/sdk-runners](examples/sdk-runners/runner-report.ts) is a typed example that runs on the published package, with a demo that needs no account.
 
 - A ready-to-run GitHub Actions workflow for TestMu Embody Runners, in [examples/github-actions](examples/github-actions/embody-check.yml) and the README.
