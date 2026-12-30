@@ -147,7 +147,7 @@ To move a job you already have, change its `runs-on` to a TestMu Embody label. T
 
 ### Runner limits
 
-- **Free plan:** `embody-2vcpu-ubuntu-2404` only, one job at a time, 30 minutes a job and 600 minutes in total.
+- **Free plan:** `embody-2vcpu-ubuntu-2404` or `embody-2vcpu-ubuntu-2604` only, one job at a time, 30 minutes a job and 600 minutes in total.
 - **Paid plans:** larger Linux machines, Arm and macOS. The API lists [every label](https://embody-api.lambdatest.com/v1/github/labels).
 - **macOS:** no Homebrew or `sudo` yet.
 - **Not offered:** Windows, and runners for personal GitHub accounts.
