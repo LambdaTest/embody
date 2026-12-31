@@ -157,7 +157,7 @@ See the [Runners documentation](https://www.testmuai.com/support/docs/embody-run
 
 ### Runners from the command line
 
-`npx @testmuai/embody runners` is the command line for them (Node.js 22.18 or later). It only reads.
+`npx @testmuai/embody runners` is the command line for them (Node.js 22.18 or later). It only reads. With the MCP server connected, your agent can read jobs and logs with `runner_jobs` and `runner_job_logs`.
 
 ```bash
 npx @testmuai/embody runners setup     # signed in? set up? the runs-on line to use
@@ -191,7 +191,7 @@ node runner-report.ts OWNER/REPO   # yours, with LT_USERNAME and LT_ACCESS_KEY s
 | [AGENTS.md](AGENTS.md) | Full instructions for agents: every client's setup, CI, tools, limits, errors |
 | [Agent skill](.claude/skills/embody/SKILL.md) | The TestMu Embody skill for Claude Code (mirrored in [`.agents/skills`](.agents/skills/embody/SKILL.md) for other agents) |
 | [Browser skill](.claude/skills/embody-browser/SKILL.md) | A cloud Chrome over the Chrome DevTools Protocol for web-only work, used alongside the TestMu Embody skill (mirrored in [`.agents/skills`](.agents/skills/embody-browser/SKILL.md)) |
-| [docs/guide](docs/guide/README.md) | The server's guide topics: getting started, choosing a machine, look and act, apps, desktop, simulator, real phones, errors, limits, security, credits, plans |
+| [docs/guide](docs/guide/README.md) | The server's guide topics: getting started, choosing a machine, look and act, apps, desktop, simulator, real phones, errors, limits, security, credits, plans, runners |
 | [Use cases](docs/use-cases/README.md) | What agents do with machines and with cloud Chrome, with a prompt to try for each |
 
 ### Install the skills

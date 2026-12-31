@@ -4,7 +4,7 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 ## MCP server, CLI and skills
 
-<!-- changes-covered mcp: v0.0.14 -->
+<!-- changes-covered mcp: v0.0.17 -->
 
 ### Unreleased
 
@@ -42,6 +42,14 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 - Browser skill (`embody-browser` 1.5): the `browser_endpoint` tool is documented as the way to get a cloud Chrome's CDP WebSocket endpoint and headers to run a test against (`os` `ubuntu`, `macos-tahoe`, `macos-sequoia`). Auth is two paths — the OAuth bearer from `browser_endpoint` (used from the agent's own runtime, verified on prod for ubuntu and macOS), or `Basic` (`LT_USERNAME` / `LT_ACCESS_KEY`) for CI / non-MCP.
 
 - Browser skill (`embody-browser` 1.6): after a 401 with the OAuth bearer, refresh or reauthenticate the MCP connection before calling `browser_endpoint` again (it returns the bearer the connection already holds). The Node and Python examples and `check.mjs` use the bearer in `EMBODY_TOKEN` over Basic when both are set, so a run never lands silently on another account's keys.
+
+### 2026-12-29
+
+- The MCP server has two new read-only tools for GitHub Actions jobs on TestMu Embody runners. `runner_jobs` lists jobs, or shows one with its steps, the failed step, GitHub links and, with `metrics`, its average and peak CPU and memory. `runner_job_logs` reads the log of a running or finished job, by step or by matching text. There is also a `runners` guide topic and a `move-to-runners` prompt, which shows the `runs-on` change and writes it only after you agree.
+- `credits_balance` also shows the credits used today.
+- Lease tools refuse GitHub Actions runner sessions (lease ids starting `lse-github-runner-`) with `RUNNER_SESSION`, because they are not machines to drive. Read the job with `runner_jobs` instead.
+- Optional tool arguments now accept `null` and treat it as not given. Before, clients such as CrewAI that send `null` for unset arguments got `INVALID_ARGUMENT`.
+- The email arguments of `subscribe_plan` and `set_billing_details` are checked with a pattern instead of `format: email`, so CrewAI no longer requires `pydantic[email]` for them.
 
 ### 2026-12-21
 
