@@ -20,3 +20,12 @@ TestMu Embody is a hosted service run by TestMu AI. This repository holds its do
 ## Maintaining skills
 
 Edit the canonical files in `.agents/skills/`. Run `python3 scripts/skills.py --sync` to refresh the Claude Code copies, then `python3 scripts/skills.py` to check mirror content and local links. Remove obsolete mirror files explicitly. Include both copies in the same change. When changing skill descriptions, run the [routing checks](tests/skill-routing.md).
+
+## Generated text
+
+A bot copies some text here from the repositories the service and the SDK are built in. Edit it there; a change here fails the `Check skills` workflow and would be lost at the next sync.
+
+- From agent-infra-mcp: the marked `tools`, `prompts` and `instructions` blocks in README.md, AGENTS.md and llms.txt, the pages in `docs/guide/` (not its README), and the same pages in the `embody` skill's `references/`.
+- From agent-infra-sdk: everything in `sdk/`.
+
+The bot also drafts entries for CHANGELOG.md. That file stays yours to edit; leave its two `##` headings and the `changes-covered` comment under each, which tell the bot where to go on. Only the bot adds to the SDK section.

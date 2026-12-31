@@ -9,11 +9,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          # A pull request is checked out as its merge commit, so HEAD^1 is the branch it goes into.
+          fetch-depth: 2
       - run: python3 scripts/skills.py
+      # A push has no base to compare with (main also receives the merged syncs), so it only checks the markers.
+      - run: node scripts/check-generated.mjs
+      # Only the sync app may change generated text: its login (EMBODY_SYNC_BOT, "<app>[bot]") cannot be taken by a
+      # person or a fork, unlike the branch name. While the variable is unset nobody is exempt.
+      - name: Generated text is edited at its source
+        if: >-
+          github.event_name == 'pull_request' && !(
+            vars.EMBODY_SYNC_BOT != '' &&
+            github.event.pull_request.user.login == vars.EMBODY_SYNC_BOT &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            startsWith(github.event.pull_request.head.ref, 'chore/bot-'))
+        run: node scripts/check-generated.mjs --base HEAD^1
       - run: node --check .agents/skills/embody-browser/scripts/check.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - run: node --test "scripts/test/*.test.mjs"
       - run: npm ci --no-audit --no-fund
         working-directory: cli
       - run: npm test
