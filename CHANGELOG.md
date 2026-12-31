@@ -1,8 +1,14 @@
 # Changelog
 
-Changes to the TestMu Embody service, its tools and these docs that users and agents notice. The server reports its version in `serverInfo` when a client connects.
+Changes to the TestMu Embody service, its tools and these docs that users and agents notice. The server reports its version in `serverInfo` when a client connects. Changes to the TypeScript SDK are [in a section of their own](#sdk).
 
-## Unreleased
+## MCP server, CLI and skills
+
+<!-- changes-covered mcp: v0.0.14 -->
+
+### Unreleased
+
+- [Tools, prompts and instructions](docs/guide/tools.md): one page with every tool of the MCP server, its prompts and what it tells an agent on connect.
 
 - The README covers TestMu Embody Runners from setup to a first job: the TestMu AI Cloud GitHub App, a sample workflow, how to move a job and undo it, and the Free plan's limits. It also shows the current npm versions.
 
@@ -37,7 +43,7 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 - Browser skill (`embody-browser` 1.6): after a 401 with the OAuth bearer, refresh or reauthenticate the MCP connection before calling `browser_endpoint` again (it returns the bearer the connection already holds). The Node and Python examples and `check.mjs` use the bearer in `EMBODY_TOKEN` over Basic when both are set, so a run never lands silently on another account's keys.
 
-## 2026-12-21
+### 2026-12-21
 
 - `dashboard_url` on every lease and a `dashboard` tool: the lease's page on the TestMu Embody dashboard, where the person watches it live (screen, activity, recording). Agents show it once the lease is ready.
 - iPhone Duo folds, real or on the iOS Simulator (`capabilities.fold`): `device_control` `pose` sets `fold` (folded, book, unfolded) and `orientation` in one call, and `lease_create` takes `fold`.
@@ -47,7 +53,7 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 - Desktop guide: rendering with Blender's Cycles on a Mac's GPU. Choosing a machine: `browser_endpoint` for web-only work.
 - Skill (`SKILL.md` 1.4), AGENTS.md and the guide pages updated for the above.
 
-## 2026-12-15
+### 2026-12-15
 
 - Free trial with no account, documented for agents: [docs/free-trial.md](docs/free-trial.md), also in the skill as `references/free-trial.md`. The skill, AGENTS.md, README and llms.txt offer it before sign-up.
 - `report_issue`: a pre-filled GitHub issue link for a bug or a feature request in this repo. It fills in the server version, the client, the time and the machine of a lease, and removes keys, tokens and emails. It files nothing; you review and submit it.
@@ -55,9 +61,13 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 - `lease_get` lists every phone model your plan includes (it showed only the first 15 per template).
 - Skill (`SKILL.md` 1.3), AGENTS.md and the guide pages updated for the above, for phones that open apps in landscape, and for Safari's bottom address bar on iOS 26. `device_control` `alert` is documented as not available.
 
-## 2026-12-14
+### 2026-12-14
 
 - Public docs, agent skill (`SKILL.md` 1.2) and issue templates published here, documenting the service as of this date:
   - `device_logs` can start capture mid-lease, and reads the log kept after release.
   - `ttl_seconds` up to 21600 s (6 h); a free account's leases last at most 1800 s. `lease_extend` restarts the idle clock; `lease_get` shows `idle_seconds_left`.
   - `record` covers real phones; `logs` reads `app`, `system` and `crash` from a phone's or the emulator's device log.
+
+## SDK
+
+<!-- changes-covered sdk: 0852fbb40cc6c414f25a4c159f0929c7450a6065 -->

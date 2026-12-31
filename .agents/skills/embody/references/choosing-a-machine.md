@@ -1,3 +1,4 @@
+<!-- Generated from agent-infra-mcp: edit there, not here. -->
 # Choosing a machine
 
 `lease_get {}` lists the templates your account may lease and their OS versions (also agent-infra://templates).

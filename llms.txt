@@ -12,6 +12,7 @@
 - [Browser use cases](https://github.com/LambdaTest/embody/blob/main/docs/use-cases/browsers.md): what agents do with cloud Chrome over CDP, the settings each job needs and a prompt to try
 - [Agent skill](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody/SKILL.md): the TestMu Embody skill
 - [Browser skill](https://github.com/LambdaTest/embody/blob/main/.claude/skills/embody-browser/SKILL.md): a cloud Chrome over CDP for web-only work, used alongside the TestMu Embody skill
+- [Tools, prompts and instructions](https://github.com/LambdaTest/embody/blob/main/docs/guide/tools.md): every tool of the MCP server, its prompts and what it tells an agent on connect
 - [Getting started](https://github.com/LambdaTest/embody/blob/main/docs/guide/getting-started.md): The lease → look → act → verify → release loop, prompts and resources
 - [Choosing a machine](https://github.com/LambdaTest/embody/blob/main/docs/guide/choosing-a-machine.md): Which template to lease for a job, and what each one can do
 - [Look and act](https://github.com/LambdaTest/embody/blob/main/docs/guide/look-and-act.md): Screenshots, refs, screenshot_id, REF_STALE, selectors and coordinates

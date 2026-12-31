@@ -1,3 +1,4 @@
+<!-- Generated from agent-infra-mcp: edit there, not here. -->
 # Getting started
 
 TestMu Embody leases you a machine; you drive it with these tools and release it when done.

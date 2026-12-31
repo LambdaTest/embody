@@ -1,3 +1,4 @@
+<!-- Generated from agent-infra-mcp: edit there, not here. -->
 # Security
 
 - Never paste passwords, tokens or keys into the conversation. Pass them only as typed text with

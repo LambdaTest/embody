@@ -107,7 +107,7 @@ wait_for {lease_id, text}         → verify; never assume an action worked
 lease_release {lease_id}          → the machine is wiped
 ```
 
-Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on macOS, `app_upload` / `app_control` for builds, `device_logs` for logcat and the iOS syslog, `record` for screen recordings, `lease_metrics`, `report_issue` for a pre-filled bug report or feature request here, and `guide {topic}` for how-to from the server itself. Leases use TestMu AI credits per minute; see [Credits](docs/guide/credits.md).
+Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on macOS, `app_upload` / `app_control` for builds, `device_logs` for logcat and the iOS syslog, `record` for screen recordings, `lease_metrics`, `report_issue` for a pre-filled bug report or feature request here, and `guide {topic}` for how-to from the server itself. [Tools, prompts and instructions](docs/guide/tools.md) lists every tool. Leases use TestMu AI credits per minute; see [Credits](docs/guide/credits.md).
 
 ## TestMu Embody Runners (GitHub Actions)
 
