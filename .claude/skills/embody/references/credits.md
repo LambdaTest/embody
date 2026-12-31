@@ -1,3 +1,4 @@
+<!-- Generated from agent-infra-mcp: edit there, not here. -->
 # Credits and paying
 
 A lease is charged for each minute from ready to its end; the charge is taken every 5 minutes. Setup is free; idle

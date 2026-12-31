@@ -1,3 +1,4 @@
+<!-- Generated from agent-infra-mcp: edit there, not here. -->
 # Real phones (real-android, real-ios)
 
 Availability: real phones come from a shared pool. A phone of the model and OS version you ask for may be busy:

@@ -37,6 +37,8 @@ jobs:
     permissions:
       contents: write
       id-token: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     defaults:
       run:
         working-directory: cli
@@ -73,8 +75,27 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Tag the release
+        id: tag
         env:
           TAG: cli-v${{ steps.version.outputs.next }}
         run: |
           git tag "$TAG" "$GITHUB_SHA"
           git push origin "$TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  # A job of its own, so running it again never publishes again. publish-mcp.yml follows only a successful run, so
+  # failed notes must not fail this one.
+  github-release:
+    needs: release
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/create-release.mjs "$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}

@@ -1,3 +1,4 @@
+<!-- Generated from agent-infra-mcp: edit there, not here. -->
 # Limits
 
 Lease lifetime (lease service defaults):

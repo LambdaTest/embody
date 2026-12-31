@@ -1,3 +1,4 @@
+<!-- Generated from agent-infra-mcp: edit there, not here. -->
 # Desktop VMs (macos-…, ubuntu)
 
 `exec {lease_id, command, cwd?, env?, timeout_seconds?}` runs a shell command as the lease user (also on

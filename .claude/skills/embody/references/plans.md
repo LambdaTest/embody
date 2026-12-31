@@ -1,3 +1,4 @@
+<!-- Generated from agent-infra-mcp: edit there, not here. -->
 # TestMu Embody plans and billing details
 
 A TestMu Embody plan (such as Starter, Builder or Team) gives monthly credits and a set number of parallel sessions. Credits are universal: they work with any product. It is

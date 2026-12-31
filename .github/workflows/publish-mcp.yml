@@ -21,6 +21,8 @@ jobs:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment: mcp-registry
+    outputs:
+      version: ${{ steps.published.outputs.version }}
     env:
       MCP_PUBLISHER_VERSION: v1.8.28
     steps:
@@ -91,3 +93,29 @@ jobs:
 
       - name: Publish
         run: ./mcp-publisher publish --skip-existing
+
+      - name: Read the published version
+        id: published
+        run: echo "version=$(jq -r .version server.json)" >> "$GITHUB_OUTPUT"
+
+  # This workflow runs again for a version it already published; its tag and release then stay as they are.
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: mcp-v${{ needs.publish.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Tag the release
+        run: |
+          if [ -z "$(git ls-remote origin "refs/tags/$TAG")" ]; then
+            git tag "$TAG"
+            git push origin "$TAG"
+          fi
+      - run: node scripts/create-release.mjs "$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}

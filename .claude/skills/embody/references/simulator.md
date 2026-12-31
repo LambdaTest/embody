@@ -1,3 +1,4 @@
+<!-- Generated from agent-infra-mcp: edit there, not here. -->
 # iOS Simulator (inside a macos-… lease)
 
 1. `lease_create {template: "ios-simulator", os_version?: "26.2", device?: "iPhone 17 Pro"}` leases a Mac with the

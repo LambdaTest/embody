@@ -1,3 +1,4 @@
+<!-- Generated from agent-infra-mcp: edit there, not here. -->
 # Look and act
 
 `look {lease_id, target?, tree?, max_edge?}` returns a JPEG (long edge ≤1024 phones and the simulator,

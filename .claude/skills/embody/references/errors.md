@@ -1,3 +1,4 @@
+<!-- Generated from agent-infra-mcp: edit there, not here. -->
 # Errors
 
 A failed call returns `CODE: message`, then `Next: <the call to make>`, sometimes `Candidates` and `Details`
