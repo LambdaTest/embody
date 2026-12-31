@@ -109,6 +109,56 @@ lease_release {lease_id}          → the machine is wiped
 
 Plus `exec` and `file_transfer` on desktops and the emulator, `simulator` on macOS, `app_upload` / `app_control` for builds, `device_logs` for logcat and the iOS syslog, `record` for screen recordings, `lease_metrics`, `report_issue` for a pre-filled bug report or feature request here, and `guide {topic}` for how-to from the server itself. Leases use TestMu AI credits per minute; see [Credits](docs/guide/credits.md).
 
+## Tools
+
+Every tool the server offers. Your client shows each one's full description and arguments.
+
+<!-- generated:tools:start (from agent-infra-mcp; edit there, not here) -->
+| Tool | What it does |
+|---|---|
+| `lease_create` | Lease a machine. Lease a macOS VM, an iOS Simulator (template ios-simulator: a macOS VM with the Simulator booted when ready), Linux VM, Android emulator, real Android phone or real iPhone. |
+| `lease_get` | Read or list leases. With lease_id: its state, time left, capabilities, release_reason. |
+| `lease_extend` | Extend a lease. Push expires_at out by seconds and restart the idle clock. |
+| `lease_release` | Release a lease. End the lease now. |
+| `lease_metrics` | Read machine metrics. The lease's machine per minute from ready on: max CPU %, max memory, MB in and out and peak Mbit/s. |
+| `dashboard` | Open the lease on the TestMu Embody dashboard. The lease's page on the TestMu Embody dashboard (dashboard_url), where the person watches it live: screen, activity, recording. |
+| `look` | Look at the screen. Screenshot (JPEG, long edge ≤1024 phones / ≤1280 desktops) plus, where the machine has one (phones, the emulator, macOS desktops), a compact numbered UI tree of interactive and labelled nodes. |
+| `record` | Record the screen. On-demand screen recording on the machine: action start, then stop. |
+| `act` | Act on the screen. Run 1-20 steps in order; stops at the first failure unless stop_on_error is false. |
+| `wait_for` | Wait for the screen. Wait until text appears and/or gone disappears (needs a UI tree), or until the screen (or, with target simulator, the iOS Simulator) is unchanged for stable_ms. |
+| `simulator` | iOS Simulator. The iOS Simulator inside a macOS lease: list, boot (returns booting past 45 s; poll list), open_url, install (a zipped .app on the VM), launch. |
+| `app_upload` | Upload and install an app. Put a build on the lease and install it: url (https). |
+| `app_control` | Control an app. install (source: https URL, lt:// on a real phone or the android-emulator, or a zipped .app path on a macOS VM), launch, stop, reset, uninstall. |
+| `device_control` | Device buttons and system. home, back, volume_up, volume_down (phones); open_url (the iOS Simulator on macOS only: on a real phone act launch the browser and type the URL). |
+| `logs` | Read logs. source actions (default): what agents did on this lease, one entry per call on the machine whichever client made it (exec commands and typed text are never shown), live while the lease runs and kept after it ends. |
+| `device_logs` | Read device logs. The device's logs (logcat / iOS syslog), ~64 KB at a time. |
+| `exec` | Run a shell command. Run a command on the machine as the lease user (macOS, Linux, Android emulator). |
+| `file_transfer` | Move files. push (content, content_base64) to remote_path, pull remote_path (inline up to 256 KB; on macOS a larger file in parts with offset and length), list a directory. |
+| `browser_endpoint` | Get a cloud browser endpoint. The CDP WebSocket endpoint of a cloud Chrome, with no lease: for web work, connect your Playwright or Puppeteer code to it with the returned headers. |
+| `runner_jobs` | Find GitHub Actions jobs. The account's GitHub Actions jobs on TestMu Embody runners. |
+| `runner_job_logs` | Read a GitHub Actions job's log. The end of a job's log: a running job's output up to now, or the finished log. |
+| `guide` | Read a guide. How-to for this server, from the server itself: getting-started, choosing-a-machine, look-and-act, apps, desktop, simulator, real-phones, errors, limits, security, credits, plans, runners. |
+| `report_issue` | Report an issue. Build a link that opens a pre-filled bug report or feature request in the public LambdaTest/embody GitHub repo. |
+| `credits_balance` | Check credits. How many TestMu AI credits the signed-in account has left, how many it used today, and whether this account can buy more. |
+| `buy_credits` | Buy credits. Buy TestMu AI credits for the signed-in account with the wallet the user gave you. |
+| `plan_status` | Check the agent plan. The signed-in account's TestMu Embody and Kane plans (bought with a recurring payment token; one of each at a time): status, next charge, and whether a renewal needs a new approval from the person. |
+| `subscribe_plan` | Subscribe to an agent plan. Subscribe the signed-in account to a TestMu Embody plan (such as Starter, Builder or Team: monthly credits and a set number of parallel sessions) or a Kane plan (Starter, Pro or Max), paid with a recurring payment token the person approves in their wallet. |
+| `cancel_plan` | Cancel the agent plan. Ends the signed-in account's plan at the end of its paid period: no more charges; the plan and its credits stay until then. |
+| `set_billing_details` | Add billing details. Adds the signed-in account's billing details (name, email, address) when it has none, as a purchase answering BILLING_DETAILS_REQUIRED asks. |
+<!-- generated:tools:end -->
+
+Prompts, for clients that show them:
+
+<!-- generated:prompts:start (from agent-infra-mcp; edit there, not here) -->
+| Prompt | What it does |
+|---|---|
+| `test-app` | Test an app. Lease the right machine, install and launch the app, walk the flows, capture screenshots, report pass/fail, release |
+| `reproduce-bug` | Reproduce a bug. Follow the steps exactly, capture screenshots, the action log and available logs at the failure, write a bug report, release |
+| `explore-device` | Explore a device. Lease a machine, look at the screen, describe it and what can be done there, release |
+| `run-on-desktop` | Run on a desktop VM. Lease a macOS or Linux VM, run a command or task with exec and file_transfer, report the output, release |
+| `move-to-runners` | Move a workflow to TestMu Embody runners. Propose a runs-on change to a GitHub Actions workflow, apply it only after the person agrees, then check the first job |
+<!-- generated:prompts:end -->
+
 ## TestMu Embody Runners (GitHub Actions)
 
 TestMu Embody Runners runs your GitHub Actions jobs on TestMu Embody machines. GitHub still handles triggers, pull requests and checks.
