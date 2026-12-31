@@ -11,6 +11,7 @@ A failed call returns `CODE: message`, then `Next: <the call to make>`, sometime
 | NOT_FOUND | lease_get {} lists your leases; a lease of another user is never visible |
 | NO_LEASE | lease_create |
 | AMBIGUOUS_LEASE | pass lease_id: one of the candidates |
+| RUNNER_SESSION | a GitHub Actions runner session, not a machine to drive: runner_jobs {lease_id} |
 | LEASE_NOT_READY | lease_get {lease_id, wait_seconds: 30} until ready |
 | LEASE_RECOVERING | retry the same call in a few seconds; do not release |
 | LEASE_ENDED | lease_create; release_reason says why (user, expired, idle, device_lost…) |
@@ -29,10 +30,11 @@ A failed call returns `CODE: message`, then `Next: <the call to make>`, sometime
 | NOT_AVAILABLE | not built yet; Next names the exec command or call to use instead |
 | CLAIM_REQUIRED | an unclaimed trial cannot buy credits: subscribe_plan with the person's email claims it (or show them the claim link) |
 | EMAIL_REQUIRED | an unclaimed trial pays only for a person: use the email you know for them, or ask them, and repeat the call with email |
-| PLAN_REQUIRED | credits top up a paid TestMu Embody plan: subscribe_plan first (see the plans topic), then buy_credits |
+| PLAN_REQUIRED | credits top up a paid TestMu Embody or Kane plan: subscribe_plan first (see the plans topic), then buy_credits |
 | CREDITS_NOT_ALLOWED | this user may not buy for the account: ask an account admin, or use the billing page |
 | INSUFFICIENT_CREDITS, BILLING_UNAVAILABLE | see the credits topic |
 | PAYMENT_REFUSED | the payment credential was refused (expired, wrong amount, not issued here): if you sent it before, call credits_balance first; otherwise call buy_credits again for a fresh price. From subscribe_plan: Next says whether a new approval or a fresh quote is needed |
+| JOB_NOT_FOUND, JOB_LOGS_NOT_READY, JOB_LOGS_NOT_FOUND, JOB_METRICS_NOT_FOUND | GitHub Actions jobs: see the runners topic |
 | PLANS_NOT_ALLOWED, PLAN_MOVED_TO_CARD, NO_PLAN, BILLING_DETAILS_REQUIRED, BILLING_DETAILS_SET | agent plans and billing details: see the plans topic |
 | WRONG_APP_TYPE | the build does not fit the machine (see the apps topic) |
 | LOCAL_PATH_UNAVAILABLE | hosted: pass a URL or content, or run lt-agent locally |

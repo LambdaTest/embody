@@ -80,7 +80,7 @@ Pass `lease_id` on every call once you hold a lease.
 | Rotate, fold | `device_control {action: rotate, orientation}` on phones and the emulator; `pose` with `fold` on an iPhone Duo when the lease shows `capabilities.fold: true`. If a phone starts in landscape, rotate to portrait before tapping |
 | What a lease can do | `capabilities` on the lease: `tree`, `exec`, `files`, `simulator`, `fold`… |
 
-Tools also include `wait_for`, `lease_extend`, `lease_metrics` (CPU, memory, network), `logs`, `dashboard`, `report_issue` (a pre-filled GitHub issue the person submits) and `guide {topic}` (getting-started, choosing-a-machine, look-and-act, apps, desktop, simulator, real-phones, errors, limits, security, credits, plans). [Tools, prompts and instructions](docs/guide/tools.md) lists every tool. On iOS 26 and later, Safari's address bar is at the bottom.
+Tools also include `wait_for`, `lease_extend`, `lease_metrics` (CPU, memory, network), `logs`, `dashboard`, `report_issue` (a pre-filled GitHub issue the person submits) and `guide {topic}` (getting-started, choosing-a-machine, look-and-act, apps, desktop, simulator, real-phones, errors, limits, security, credits, plans, runners). For GitHub Actions jobs on TestMu Embody runners, `runner_jobs` and `runner_job_logs` read jobs and logs. [Tools, prompts and instructions](docs/guide/tools.md) lists every tool. On iOS 26 and later, Safari's address bar is at the bottom.
 
 ## Cloud Chrome
 

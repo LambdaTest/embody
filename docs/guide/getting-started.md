@@ -14,9 +14,11 @@ TestMu Embody leases you a machine; you drive it with these tools and release it
 5. `lease_release {lease_id}`, also when the work failed. Leases end by themselves only at their TTL or idle timeout.
 
 - `lease_id` may be omitted only while you hold exactly one active lease; otherwise AMBIGUOUS_LEASE lists candidates.
+- GitHub Actions runner sessions (`lse-github-runner-…`) are not machines to drive: the lease tools refuse them
+  (RUNNER_SESSION); read the job with runner_jobs {lease_id}.
 - Errors read `CODE: message` then `Next:` (the call to make next). See the errors topic.
-- Prompts: test-app, reproduce-bug, explore-device, run-on-desktop.
+- Prompts: test-app, reproduce-bug, explore-device, run-on-desktop, move-to-runners.
 - Resources: agent-infra://templates, agent-infra://leases, agent-infra://leases/{lease_id} (and /screen, /ui-tree, /actions), agent-infra://guides/{topic}.
-- Topics: getting-started, choosing-a-machine, look-and-act, apps, desktop, simulator, real-phones, errors, limits, security, credits, plans. Read one with `guide {topic}`.
+- Topics: getting-started, choosing-a-machine, look-and-act, apps, desktop, simulator, real-phones, errors, limits, security, credits, plans, runners. Read one with `guide {topic}`.
 
 This is the hosted server: it never reads files on your computer. Pass https URLs or inline content, or run `lt-agent` locally for local files.
