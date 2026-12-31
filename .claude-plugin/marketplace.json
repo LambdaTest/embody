@@ -1,0 +1,16 @@
+{
+  "name": "testmu-embody",
+  "description": "TestMu Embody for Claude Code: real phones, simulators and desktops for your agent.",
+  "owner": {
+    "name": "TestMu AI",
+    "url": "https://www.testmuai.com"
+  },
+  "plugins": [
+    {
+      "name": "embody",
+      "source": "./",
+      "description": "Lease a real iPhone, Android phone, Android emulator, iOS Simulator, macOS or Linux machine by the minute and drive it from Claude Code.",
+      "category": "testing"
+    }
+  ]
+}
