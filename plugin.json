@@ -1,0 +1,28 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "testmu-embody",
+  "displayName": "TestMu Embody",
+  "version": "0.1.0",
+  "description": "Your agent's own real iPhone, Android phone, emulator, iOS Simulator, macOS or Linux machine.",
+  "author": {
+    "name": "TestMu AI",
+    "url": "https://www.testmuai.com"
+  },
+  "homepage": "https://www.testmuai.com/embody/",
+  "repository": "https://github.com/LambdaTest/embody",
+  "license": "Apache-2.0",
+  "privacyPolicyUrl": "https://www.testmuai.com/legal/privacy/",
+  "termsOfServiceUrl": "https://www.testmuai.com/legal/terms-of-service/",
+  "keywords": [
+    "testmu-ai",
+    "embody",
+    "agent-sandbox",
+    "real-devices",
+    "android-emulator",
+    "ios-simulator",
+    "macos",
+    "mobile-testing",
+    "computer-use",
+    "mcp"
+  ]
+}
