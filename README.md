@@ -5,6 +5,7 @@
 [![LambdaTest/embody MCP server](https://glama.ai/mcp/servers/LambdaTest/embody/badges/score.svg)](https://glama.ai/mcp/servers/LambdaTest/embody)
 [![@testmuai/embody on npm](https://img.shields.io/npm/v/@testmuai/embody?label=%40testmuai%2Fembody)](https://www.npmjs.com/package/@testmuai/embody)
 [![@testmuai/embody-sdk on npm](https://img.shields.io/npm/v/@testmuai/embody-sdk?label=%40testmuai%2Fembody-sdk)](https://www.npmjs.com/package/@testmuai/embody-sdk)
+[![Featured in Awesome AI Agents](https://img.shields.io/badge/Featured_in-Awesome_AI_Agents-2ea44f)](https://nipunaranasinghe.github.io/awesome-ai-agents/#deployment?q=TestMu%20Embody)
 
 **Give your AI agent its own machine or browser: a real iPhone, a real Android phone, an Android emulator, the iOS Simulator on a macOS VM, a Linux desktop, or a cloud Chrome browser. The agent sees the screen, taps, types, clicks, runs commands, installs builds and reads device logs, like a person would, then releases the machine or closes the browser, and it is wiped for the next user.**
 
