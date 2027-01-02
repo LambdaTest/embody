@@ -2,7 +2,7 @@
 
 An agent can start a TestMu Embody trial for a person who has no TestMu AI account: no sign-up, no browser, no credentials. Three HTTP calls give a bearer token for 60 minutes and 100 credits, and a link the person can open later to keep the work in a real account.
 
-A trial leases the Android emulator, a Linux desktop (`ubuntu`) and macOS with the iOS Simulator (`ios-simulator`, `macos-…`). Real phones (`real-ios`, `real-android`) are not in the trial or the Free plan: they answer `NOT_IN_PLAN` and need a paid plan (Starter or above). `lease_get` with no arguments lists exactly what the trial may lease.
+A trial leases the Android emulator, a Linux desktop (`ubuntu`) and macOS with the iOS Simulator (`ios-simulator`, `macos-…`). A Mac, iOS Simulator or Android emulator lease lasts at most 10 minutes from ready, so lease again for more. An Ubuntu lease has no time limit of its own: it runs until the trial's credits or its 60 minutes run out. Real phones (`real-ios`, `real-android`) are not in the trial or the Free plan: they answer `NOT_IN_PLAN` and need a paid plan (Starter or above). `lease_get` with no arguments lists exactly what the trial may lease.
 
 **Before you start one, ask the person**, for example: "You don't have a TestMu AI account. Shall I start a free 60-minute TestMu Embody trial (no sign-up)? You can keep the work afterwards with a link." Start it only on a yes.
 
@@ -120,6 +120,7 @@ When there is no trial to be had, the person signs up here; the free plan includ
 
 - A device gets a limited number of trials, and a network and the whole service a limited number per UTC day. 429 says one of them is reached.
 - 60 minutes and 100 credits per trial.
+- A Mac, iOS Simulator or Android emulator lease: at most 10 minutes from ready (`lease_extend` stops there). Ubuntu: until the credits or the trial run out.
 - The proof of work costs the caller a moment of CPU; it does not replace the limits.
 
 ## Connect with the trial token
