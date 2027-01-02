@@ -78,7 +78,7 @@ Set me up for TestMu Embody.
 
 ## Try it free, no account
 
-Ask your agent: *"Lease a free Android emulator on TestMu Embody and take a screenshot."* With no TestMu AI account, it can start a free trial by itself after asking you: 60 minutes and 100 credits, no sign-up and no browser: the Android emulator, macOS and the iOS Simulator (up to 10 minutes a lease) and Linux (as long as the credits last). Real phones need a paid plan. It gives you a link to keep the work in a real account. How it works, for agents: [docs/free-trial.md](docs/free-trial.md).
+Ask your agent: *"Lease a free Android emulator on TestMu Embody and take a screenshot."* With no TestMu AI account, it can start a free trial by itself after asking you: 60 minutes and 100 credits, no sign-up and no browser: the Android emulator, macOS and the iOS Simulator (up to 10 minutes a lease) and Linux (up to 30 minutes a lease). Real phones need a paid plan. It gives you a link to keep the work in a real account. How it works, for agents: [docs/free-trial.md](docs/free-trial.md).
 
 Or sign up (the free plan includes TestMu Embody credits): https://www.testmuai.com/register/?redirectTo=https://embody.lambdatest.com
 

@@ -8,7 +8,7 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 ### Unreleased
 
-- Real phones are no longer in the free trial or the Free plan: they need a paid plan (Starter or above), and a Free account's `lease_create` for one answers `NOT_IN_PLAN` with the upgrade as its next step. The free trial covers the Android emulator, the iOS Simulator and macOS, up to 10 minutes a lease, and Ubuntu for as long as its credits last. Skill 1.5.4, AGENTS.md, README and the free trial page say so.
+- Real phones are no longer in the free trial or the Free plan: they need a paid plan (Starter or above), and a Free account's `lease_create` for one answers `NOT_IN_PLAN` with the upgrade as its next step. The free trial covers the Android emulator, the iOS Simulator and macOS, up to 10 minutes a lease, and Ubuntu, up to 30 minutes a lease. Skill 1.5.4, AGENTS.md, README and the free trial page say so.
 - [Tools, prompts and instructions](docs/guide/tools.md): one page with every tool of the MCP server, its prompts and what it tells an agent on connect.
 
 - The README covers TestMu Embody Runners from setup to a first job: the TestMu AI Cloud GitHub App, a sample workflow, how to move a job and undo it, and the Free plan's limits. It also shows the current npm versions.
