@@ -4,7 +4,7 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 
 ## MCP server, CLI and skills
 
-<!-- changes-covered mcp: v0.0.17 -->
+<!-- changes-covered mcp: v0.0.19 -->
 
 ### Unreleased
 
@@ -43,6 +43,10 @@ Changes to the TestMu Embody service, its tools and these docs that users and ag
 - Browser skill (`embody-browser` 1.5): the `browser_endpoint` tool is documented as the way to get a cloud Chrome's CDP WebSocket endpoint and headers to run a test against (`os` `ubuntu`, `macos-tahoe`, `macos-sequoia`). Auth is two paths — the OAuth bearer from `browser_endpoint` (used from the agent's own runtime, verified on prod for ubuntu and macOS), or `Basic` (`LT_USERNAME` / `LT_ACCESS_KEY`) for CI / non-MCP.
 
 - Browser skill (`embody-browser` 1.6): after a 401 with the OAuth bearer, refresh or reauthenticate the MCP connection before calling `browser_endpoint` again (it returns the bearer the connection already holds). The Node and Python examples and `check.mjs` use the bearer in `EMBODY_TOKEN` over Basic when both are set, so a run never lands silently on another account's keys.
+
+### 2027-01-02
+
+- On a free account, a lease on a macOS VM, the iOS Simulator or the Android emulator now lasts at most 10 minutes. Other machines stay at 30 minutes, and paid plans do not change. The `limits` guide and the `lease_create` and `lease_extend` descriptions say so.
 
 ### 2026-12-29
 
