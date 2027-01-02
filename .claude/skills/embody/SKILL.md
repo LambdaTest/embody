@@ -10,8 +10,8 @@ description: >
 license: Apache-2.0
 metadata:
   author: TestMu AI
-  version: "1.5.3"
-  updated: "2026-12-29"
+  version: "1.5.4"
+  updated: "2027-01-02"
 ---
 
 # TestMu Embody
@@ -58,7 +58,7 @@ If the `embody` tools are already available, skip to Step 2. Otherwise add the s
 
 Sign-in happens in the browser. Never ask for an access key in the chat, and never write a key or token into a config file: reference an environment variable.
 
-No TestMu AI account? Offer the free trial first: 60 minutes and 100 credits on free-tier real iPhones and Android phones, the Android emulator, Linux and macOS with the iOS Simulator, with no sign-up and no browser. On the person's yes, follow `references/free-trial.md`:
+No TestMu AI account? Offer the free trial first: 60 minutes and 100 credits, with no sign-up and no browser: the Android emulator, macOS and the iOS Simulator (each lease up to 10 minutes), and Linux for as long as the credits last. Real phones are not in the trial. On the person's yes, follow `references/free-trial.md`:
 
 1. `POST https://auth.lambdatest.com/api/agentic/trial/challenge`, then solve the proof of work (`sha256("<challenge>:<nonce>")` with `difficulty` leading zero bits; milliseconds).
 2. `POST https://auth.lambdatest.com/api/agentic/trial` with `device_id` (this machine's stable ID), `challenge`, `nonce`, `client_name`. The reply has `access_token`, `mcp_url` and `claim_url`.
@@ -96,7 +96,7 @@ Never ask for a TestMu access key or password.
 
 - To build, or to run iOS in a simulator: a macOS or iOS Simulator template.
 - Android: the Android emulator.
-- Hardware, or how it really feels on a phone: a real iPhone or real Android phone. These come from a shared pool and may queue or have none free; if one does not arrive, tell the user and offer the emulator or simulator.
+- Hardware, or how it really feels on a phone: a real iPhone or real Android phone. These need a paid plan (Starter or above): on the Free plan or a trial, `lease_create` answers `NOT_IN_PLAN`, so offer the emulator or simulator, or the upgrade. They come from a shared pool and may queue or have none free; if one does not arrive, tell the user and offer the emulator or simulator.
 - Scripts and Linux tools: the Linux template.
 
 Machines differ in what they support (shell, files, a numbered UI tree, device logs, the Simulator). Every lease answer carries `capabilities`: check it before relying on a tool, and use `guide {topic: "choosing-a-machine"}` when unsure.

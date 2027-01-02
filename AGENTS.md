@@ -12,7 +12,7 @@ When someone asks you to set up or try TestMu Embody, or to start a machine or b
 1. **Connected already?** If you have the TestMu Embody tools (`lease_create`, `browser_endpoint`), go to step 4.
 2. **Account keys set?** If `LT_USERNAME` and `LT_ACCESS_KEY` are in the environment, use them: [Connect](#connect).
 3. **Otherwise, a free trial.** Ask one yes/no question: "Shall I start a free TestMu Embody trial (no sign-up, 60 minutes, 100 credits)? If you have an account, say so instead."
-   - **Yes:** start it yourself with three HTTP calls: [free trial](https://raw.githubusercontent.com/LambdaTest/embody/main/docs/free-trial.md). It covers the free-tier real iPhones and Android phones, the Android emulator, the iOS Simulator, macOS and Ubuntu; other phone models (such as the iPhone Duo) need a plan. Real phones use credits fastest (8 a minute), so keep a trial's phone session short. If it is refused (429 or 503), give them the sign-up link under [Help](#help).
+   - **Yes:** start it yourself with three HTTP calls: [free trial](https://raw.githubusercontent.com/LambdaTest/embody/main/docs/free-trial.md). It covers the Android emulator, the iOS Simulator and macOS, each lease up to 10 minutes, and Ubuntu for as long as the trial's credits and its 60 minutes last. Real phones are not in the trial or the Free plan (`lease_create` answers `NOT_IN_PLAN`): they need a paid plan (Starter or above). If it is refused (429 or 503), give them the sign-up link under [Help](#help).
    - **They have an account:** [Connect](#connect).
    - **No restart needed:** most clients load a new MCP server only in a new session. To start right away, drive the machine from a short Node script with [`@testmuai/embody-sdk`](https://raw.githubusercontent.com/LambdaTest/embody/main/sdk/README.md) (`new Client({ token })` with the trial token read from a 0600 file, never a command line; or the keys from the environment), and tell the person to restart their client so the tools are there next time.
 4. **Ask what to start** if they did not say, in two questions: the group, then the choice. Keep every choice separate.
@@ -71,7 +71,7 @@ Pass `lease_id` on every call once you hold a lease.
 
 | Need | How |
 |---|---|
-| Real hardware | Real phones come from a shared pool and can queue. Prefer the emulator or Simulator unless the check needs hardware |
+| Real hardware | Real phones need a paid plan (Starter or above); the Free plan and trials get `NOT_IN_PLAN`. They come from a shared pool and can queue. Prefer the emulator or Simulator unless the check needs hardware |
 | Run commands, move files | `exec`, `file_transfer`: macOS, Ubuntu, Android emulator (not real phones) |
 | iOS Simulator | `ios-simulator` starts with it booted; on a `macos-…` lease use `simulator {action: boot}`; then `look`/`act` with `target: simulator` |
 | Install an app | Emulator: `app_upload {url}`. Simulator: put a zipped `.app` on the Mac with `exec` (`curl -fLo ~/agent-apps/App.zip <url>`), then `simulator {action: install}`. Real phones: `app` at `lease_create`, or `app_control {action: install, source}` with an https URL or `lt://` id. iPhone builds are re-signed, which removes push, App Groups and associated domains. `guide {topic: apps}` has each call |
