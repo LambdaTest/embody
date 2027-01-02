@@ -12,8 +12,9 @@ Lease lifetime (lease service defaults):
   `idle_timeout_seconds` after the extend still ends (`idle`), and `idle_seconds_left` (lease_get) says when. To
   leave a lease idle longer, set a larger `idle_timeout_seconds` (up to the TTL) at lease_create; it cannot be raised
   later.
-- Free accounts: a lease lasts at most 30 min from ready (1800 s), default TTL included. A paid plan may set its own
-  maximum (Builder 4 h, Team 6 h). A ttl_seconds above the account's maximum fails INVALID_ARGUMENT, which names it, and
+- Free accounts: a lease lasts at most 10 min from ready (600 s) on a macOS VM, iOS Simulator or Android emulator and
+  30 min (1800 s) on any other machine, default TTL included. A paid plan may set its own maximum
+  (Builder 4 h, Team 6 h). A ttl_seconds above the account's maximum fails INVALID_ARGUMENT, which names it, and
   extend clamps at it (`capped: true`). For longer work on a free account, lease again when one ends.
 - A deployment may set a lower maximum lifetime: a ttl_seconds above it fails INVALID_ARGUMENT
   and extend clamps at it.

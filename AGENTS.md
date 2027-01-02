@@ -112,7 +112,7 @@ Tool to SDK: `look` is `lease.look()`, `act` is `lease.ui.act()` or `lease.input
 
 - Every minute from ready to release costs credits, idle time included: release as soon as the work is done. `credits_balance` shows what is left; at 0 a running lease ends.
 - Buy only when the person asks: `buy_credits` and `subscribe_plan` answer with a price first, and the person approves that exact amount. The free plan and trials cannot buy credits (`PLAN_REQUIRED`, `CLAIM_REQUIRED`); a plan or the trial's claim link comes first. `guide {topic: credits}`, `guide {topic: plans}`.
-- Lifetime: `ttl_seconds` default 30 min, up to 6 h on a plan (30 min on free accounts and trials); `lease_extend` before `expires_at`. Idle: a lease with no machine call for 10 min ends.
+- Lifetime: `ttl_seconds` default 30 min, up to 6 h on a plan. On free accounts and trials, at most 10 min on macOS, iOS Simulator and Android emulator leases and 30 min on other machines, the default included. `lease_extend` before `expires_at`. Idle: a lease with no machine call for 10 min ends.
 - `exec` runs up to 600 s; `file_transfer` pulls up to 256 KB inline; the hosted server cannot read the person's files, so pass https URLs or content. Each lease has a network quota; when it runs out the machine loses internet.
 - Answers carry `warnings` before a lease expires, idles out or runs out of credits: tell the person.
 

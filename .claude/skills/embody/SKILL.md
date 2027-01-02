@@ -106,7 +106,7 @@ Machines differ in what they support (shell, files, a numbered UI tree, device l
 1. **Lease.** `lease_create` with:
    - `template`, and `os_version` or `device` when the list offers a choice
    - `name`: a short session name, shown on the dashboard
-   - `ttl_seconds`: how long the work needs (default 1800 s; a free account's leases last at most 1800 s, and a plan may set its own maximum). `guide {topic: "limits"}` has the range.
+   - `ttl_seconds`: how long the work needs (default 1800 s; a free account's leases last at most 600 s on a macOS VM, iOS Simulator or Android emulator and 1800 s on other machines, the default included, and a plan may set its own maximum). `guide {topic: "limits"}` has the range.
    - `device_logs: true` to capture logcat or the iOS syslog from the first second (they can also be started later; see Device logs)
    - `idempotency_key`, reused on a retry
 
